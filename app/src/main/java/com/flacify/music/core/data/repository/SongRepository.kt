@@ -106,8 +106,25 @@ class SongRepositoryImpl @Inject constructor(
     }
 
     override suspend fun searchSongs(query: String): List<Song> {
-        return songDao.searchSongs(query.trim()).map { it.toDomain() }
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val ftsQuery = sanitizeFtsPrefixQuery(trimmed)
+        if (ftsQuery.isNotEmpty()) {
+            val ftsHits = runCatching { songDao.searchSongsFts(ftsQuery, pageSize = 50) }
+                .getOrDefault(emptyList())
+            if (ftsHits.isNotEmpty()) {
+                return ftsHits.map { it.toDomain() }
+            }
+        }
+        // Fallback preserves mid-word substring and non-ASCII/punctuation matching
+        return songDao.searchSongs(trimmed).map { it.toDomain() }
     }
+
+    private fun sanitizeFtsPrefixQuery(raw: String): String = raw
+        .split(Regex("""\s+"""))
+        .map { token -> token.replace(Regex("""[^\p{L}\p{N}]"""), "") }
+        .filter { it.isNotEmpty() }
+        .joinToString(" ") { "$it*" }
 
     override suspend fun scanLibrary(): ScanStatus {
         val minSec = userPreferencesRepository.minTrackDurationSec.first()

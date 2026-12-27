@@ -11,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.flacify.music.core.audio.service.FlacifyPlaybackService
+import com.flacify.music.core.audio.shuffle.FeistelShuffleEngine
 import com.flacify.music.core.model.PlaybackState
 import com.flacify.music.core.model.RepeatMode
 import com.flacify.music.core.model.ShuffleMode
@@ -64,6 +65,12 @@ class PlaybackRepositoryImpl @Inject constructor(
     private val _queue = MutableStateFlow<List<Song>>(emptyList())
     override val queue: StateFlow<List<Song>> = _queue.asStateFlow()
 
+    /** Zero-memory O(1) bijective Feistel shuffle engine — single source of truth for shuffle order. */
+    private val shuffleEngine = FeistelShuffleEngine()
+
+    @Volatile
+    private var internalShuffleJump: Boolean = false
+
     private var positionTrackerJob: Job? = null
 
     init {
@@ -98,6 +105,31 @@ class PlaybackRepositoryImpl @Inject constructor(
                         _currentSong.value = null
                     }
                     return
+                }
+                if (internalShuffleJump) {
+                    internalShuffleJump = false
+                } else if (
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    _shuffleMode.value == ShuffleMode.ON &&
+                    _repeatMode.value != RepeatMode.ONE &&
+                    _queue.value.size > 1
+                ) {
+                    val tracks = _queue.value
+                    if (_repeatMode.value == RepeatMode.OFF && shuffleEngine.cursor >= tracks.lastIndex.toLong()) {
+                        controller.pause()
+                        return
+                    }
+                    val nextIndex = shuffleEngine.next().toInt()
+                    val nextSong = tracks.getOrNull(nextIndex)
+                    if (nextSong != null) {
+                        internalShuffleJump = true
+                        pendingSeekPositionMs = null
+                        _currentSong.value = nextSong
+                        _durationMs.value = nextSong.durationMs
+                        _currentPositionMs.value = 0L
+                        controller.seekToDefaultPosition(nextIndex)
+                        return
+                    }
                 }
                 val songId = mediaItem.mediaId.toLongOrNull()
                 val activeSong = _queue.value.find { it.id == songId }
@@ -165,7 +197,11 @@ class PlaybackRepositoryImpl @Inject constructor(
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                _shuffleMode.value = if (shuffleModeEnabled) ShuffleMode.ON else ShuffleMode.OFF
+                // Shuffle state is owned by FeistelShuffleEngine; keep ExoPlayer shuffle disabled
+                // so MediaController never applies a competing random order.
+                if (shuffleModeEnabled) {
+                    controller.shuffleModeEnabled = false
+                }
             }
         })
     }
@@ -185,7 +221,8 @@ class PlaybackRepositoryImpl @Inject constructor(
             Player.REPEAT_MODE_ALL -> RepeatMode.ALL
             else -> RepeatMode.OFF
         }
-        _shuffleMode.value = if (controller.shuffleModeEnabled) ShuffleMode.ON else ShuffleMode.OFF
+        // Keep ExoPlayer shuffle off so FeistelShuffleEngine owns shuffle ordering cleanly
+        if (controller.shuffleModeEnabled) controller.shuffleModeEnabled = false
     }
 
     private fun startPositionTracking() {
@@ -232,6 +269,10 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     override fun playQueue(songs: List<Song>, startIndex: Int) {
         _queue.value = songs
+        shuffleEngine.updateCount(
+            newCount = songs.size.toLong(),
+            currentSongIndex = startIndex.toLong().takeIf { it in songs.indices }
+        )
         val targetSong = songs.getOrNull(startIndex)
         if (targetSong != null) {
             pendingSeekPositionMs = null
@@ -242,6 +283,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         val controller = mediaController ?: return
 
         val mediaItems = songs.map { it.toMediaItem() }
+        controller.shuffleModeEnabled = false
         controller.setMediaItems(mediaItems, startIndex, 0L)
         controller.prepare()
         controller.play()
@@ -265,9 +307,24 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     override fun skipToNext() {
         mediaController?.let { controller ->
+            val tracks = _queue.value
+            if (_shuffleMode.value == ShuffleMode.ON && tracks.size > 1) {
+                if (_repeatMode.value == RepeatMode.OFF && shuffleEngine.cursor >= tracks.lastIndex.toLong()) {
+                    return
+                }
+                val nextIndex = shuffleEngine.next().toInt()
+                val nextSong = tracks.getOrNull(nextIndex) ?: return
+                pendingSeekPositionMs = null
+                _currentSong.value = nextSong
+                _durationMs.value = nextSong.durationMs
+                _currentPositionMs.value = 0L
+                internalShuffleJump = true
+                controller.seekToDefaultPosition(nextIndex)
+                return
+            }
             if (controller.hasNextMediaItem()) {
                 val nextIndex = controller.nextMediaItemIndex
-                val nextSong = _queue.value.getOrNull(nextIndex)
+                val nextSong = tracks.getOrNull(nextIndex)
                 if (nextSong != null) {
                     pendingSeekPositionMs = null
                     _currentSong.value = nextSong
@@ -281,12 +338,29 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     override fun skipToPrevious() {
         mediaController?.let { controller ->
-            if (controller.currentPosition > 3000L || !controller.hasPreviousMediaItem()) {
+            val tracks = _queue.value
+            if (controller.currentPosition > 3000L || tracks.isEmpty()) {
+                _currentPositionMs.value = 0L
+                controller.seekTo(0L)
+                return
+            }
+            if (_shuffleMode.value == ShuffleMode.ON && tracks.size > 1) {
+                val prevIndex = shuffleEngine.previous().toInt()
+                val prevSong = tracks.getOrNull(prevIndex) ?: return
+                pendingSeekPositionMs = null
+                _currentSong.value = prevSong
+                _durationMs.value = prevSong.durationMs
+                _currentPositionMs.value = 0L
+                internalShuffleJump = true
+                controller.seekToDefaultPosition(prevIndex)
+                return
+            }
+            if (!controller.hasPreviousMediaItem()) {
                 _currentPositionMs.value = 0L
                 controller.seekTo(0L)
             } else {
                 val prevIndex = controller.previousMediaItemIndex
-                val prevSong = _queue.value.getOrNull(prevIndex)
+                val prevSong = tracks.getOrNull(prevIndex)
                 if (prevSong != null) {
                     pendingSeekPositionMs = null
                     _currentSong.value = prevSong
@@ -311,7 +385,15 @@ class PlaybackRepositoryImpl @Inject constructor(
     override fun toggleShuffleMode() {
         val nextMode = _shuffleMode.value.toggle()
         _shuffleMode.value = nextMode
-        mediaController?.shuffleModeEnabled = (nextMode == ShuffleMode.ON)
+        val tracks = _queue.value
+        val activeIndex = _currentSong.value?.let { active -> tracks.indexOfFirst { it.id == active.id } }
+            ?.takeIf { it in tracks.indices }
+            ?: mediaController?.currentMediaItemIndex?.takeIf { it in tracks.indices }
+        shuffleEngine.updateCount(tracks.size.toLong(), currentSongIndex = activeIndex?.toLong())
+        if (nextMode == ShuffleMode.ON) {
+            shuffleEngine.reshuffle(currentSongIndex = activeIndex?.toLong())
+        }
+        mediaController?.shuffleModeEnabled = false
     }
 
     override fun removeFromQueue(index: Int) {
@@ -319,6 +401,9 @@ class PlaybackRepositoryImpl @Inject constructor(
         if (index in current.indices) {
             current.removeAt(index)
             _queue.value = current
+            val activeIndex = _currentSong.value?.let { active -> current.indexOfFirst { it.id == active.id } }
+                ?.takeIf { it in current.indices }
+            shuffleEngine.updateCount(current.size.toLong(), currentSongIndex = activeIndex?.toLong())
             mediaController?.removeMediaItem(index)
         }
     }
@@ -347,6 +432,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         val insertIndex = (currentIndex + 1).coerceIn(0, currentQueue.size)
         currentQueue.add(insertIndex, song)
         _queue.value = currentQueue
+        shuffleEngine.updateCount(currentQueue.size.toLong(), currentSongIndex = currentIndex.takeIf { it >= 0 }?.toLong())
         controller.addMediaItem(insertIndex.coerceIn(0, controller.mediaItemCount), song.toMediaItem())
     }
 
@@ -359,11 +445,15 @@ class PlaybackRepositoryImpl @Inject constructor(
         }
         currentQueue.add(song)
         _queue.value = currentQueue
+        val activeIndex = _currentSong.value?.let { active -> currentQueue.indexOfFirst { it.id == active.id } }
+            ?.takeIf { it in currentQueue.indices }
+        shuffleEngine.updateCount(currentQueue.size.toLong(), currentSongIndex = activeIndex?.toLong())
         controller.addMediaItem(song.toMediaItem())
     }
 
     override fun clearQueue() {
         _queue.value = emptyList()
+        shuffleEngine.updateCount(0L)
         mediaController?.clearMediaItems()
         _currentSong.value = null
         _isPlaying.value = false

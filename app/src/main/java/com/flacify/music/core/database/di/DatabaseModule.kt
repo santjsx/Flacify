@@ -2,6 +2,8 @@ package com.flacify.music.core.database.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.flacify.music.core.database.FlacifyDatabase
 import com.flacify.music.core.database.dao.LyricsDao
 import com.flacify.music.core.database.dao.PlaylistDao
@@ -27,9 +29,21 @@ object DatabaseModule {
             FlacifyDatabase::class.java,
             "flacify.db"
         )
-            .fallbackToDestructiveMigration()
+            .addMigrations(FlacifyDatabase.MIGRATION_2_3)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addCallback(object : RoomDatabase.Callback() {
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    super.onOpen(db)
+                    // Cap SQLite page cache at ~8 MB to prevent OOM on huge libraries
+                    db.execSQL("PRAGMA cache_size = -8000;")
+                    // Optimal durability/throughput tradeoff for WAL mode
+                    db.execSQL("PRAGMA synchronous = NORMAL;")
+                    // Keep transient sort/temp B-Trees in RAM instead of slow flash storage
+                    db.execSQL("PRAGMA temp_store = MEMORY;")
+                }
+            })
             .build()
-        }
+    }
 
     @Provides
     fun provideSongDao(database: FlacifyDatabase): SongDao = database.songDao()

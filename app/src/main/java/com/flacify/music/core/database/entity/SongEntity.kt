@@ -10,7 +10,9 @@ import com.flacify.music.core.model.Song
     tableName = "songs",
     indices = [
         Index(value = ["title"]),
+        Index(value = ["title", "id"]),
         Index(value = ["artist_name"]),
+        Index(value = ["artist_name", "title", "id"]),
         Index(value = ["album_title"]),
         Index(value = ["date_added"]),
         Index(value = ["play_count"]),

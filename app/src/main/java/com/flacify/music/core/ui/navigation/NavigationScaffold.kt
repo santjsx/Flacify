@@ -39,6 +39,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flacify.music.core.audio.equalizer.EqualizerController
 import com.flacify.music.core.audio.timer.SleepTimerManager
+import com.flacify.music.core.audio.timer.SleepTimerState
 import com.flacify.music.core.data.repository.PlaybackRepository
 import com.flacify.music.core.data.repository.PlaylistRepository
 import com.flacify.music.core.data.repository.SongRepository
@@ -158,6 +159,19 @@ fun NavigationScaffold(
     val updateState by otaUpdateManager.state.collectAsStateWithLifecycle()
     val betaChannel by otaUpdateManager.betaChannel.collectAsStateWithLifecycle(initialValue = false)
     val isCheckingUpdate = updateState is UpdateState.Checking
+    val eqUiState by equalizerController.uiState.collectAsStateWithLifecycle()
+    val sleepTimerState by sleepTimerManager.timerState.collectAsStateWithLifecycle()
+    val eqStateLabel = if (eqUiState.isEnabled) eqUiState.currentPreset else "Off"
+    val sleepTimerLabel = when (val st = sleepTimerState) {
+        is SleepTimerState.Active -> if (st.stopAtEndOfTrack) {
+            "Track end"
+        } else {
+            val mins = st.remainingSeconds / 60L
+            val secs = st.remainingSeconds % 60L
+            "%d:%02d".format(mins, secs)
+        }
+        else -> "Off"
+    }
     LaunchedEffect(updateState) {
         when (val st = updateState) {
             is UpdateState.UpToDate -> {
@@ -262,6 +276,10 @@ fun NavigationScaffold(
                             onRescanClick = { homeViewModel.scanLibrary() },
                             onEqualizerClick = { isMoreEqualizerOpen = true },
                             onSleepTimerClick = { isMoreSleepTimerOpen = true },
+                            eqStateLabel = eqStateLabel,
+                            isEqActive = eqUiState.isEnabled,
+                            sleepTimerLabel = sleepTimerLabel,
+                            isSleepTimerActive = sleepTimerState is SleepTimerState.Active,
                             isCheckingUpdate = isCheckingUpdate,
                             betaChannel = betaChannel,
                             onCheckForUpdatesClick = { otaUpdateManager.checkForUpdates(manual = true) },

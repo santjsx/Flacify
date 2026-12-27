@@ -3,6 +3,8 @@ package com.flacify.music.core.database.dao
 import androidx.paging.PagingSource
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import com.flacify.music.core.database.entity.SongEntity
@@ -48,6 +50,14 @@ data class UserSongMetadata(
     @ColumnInfo(name = "is_favorite") val isFavorite: Boolean,
     @ColumnInfo(name = "play_count") val playCount: Int,
     @ColumnInfo(name = "last_played_timestamp") val lastPlayedTimestamp: Long
+)
+
+/** Lightweight projection omitting artwork/file metadata to keep scroll RAM minimal. */
+data class SongListItem(
+    @ColumnInfo(name = "id") val id: Long,
+    @ColumnInfo(name = "title") val title: String,
+    @ColumnInfo(name = "artist_name") val artist: String,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long
 )
 
 @Dao
@@ -137,7 +147,44 @@ interface SongDao {
     @Query("UPDATE songs SET play_count = play_count + 1, last_played_timestamp = :timestamp WHERE id = :songId")
     suspend fun incrementPlayCount(songId: Long, timestamp: Long)
 
-    // Search
+    // O(log n + pageSize): Keyset (cursor) pagination using (title, id) composite index — zero OFFSET
+    @Query("""
+        SELECT id, title, artist_name, duration_ms
+        FROM songs
+        ORDER BY title ASC, id ASC
+        LIMIT :pageSize
+    """)
+    suspend fun getFirstPage(pageSize: Int): List<SongListItem>
+
+    @Query("""
+        SELECT id, title, artist_name, duration_ms
+        FROM songs
+        WHERE title > :lastTitle OR (title = :lastTitle AND id > :lastId)
+        ORDER BY title ASC, id ASC
+        LIMIT :pageSize
+    """)
+    suspend fun getNextPage(lastTitle: String, lastId: Long, pageSize: Int): List<SongListItem>
+
+    // O(log n) direct clustered rowid lookup
+    @Query("SELECT * FROM songs WHERE id = :songId LIMIT 1")
+    suspend fun getSongById(songId: Long): SongEntity?
+
+    // Transactional batch insert ignoring duplicate IDs
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBatch(songs: List<SongEntity>): List<Long>
+
+    // O(log n) FTS4 prefix search (avoids full-table LIKE scans on large libraries)
+    @Query("""
+        SELECT s.*
+        FROM songs AS s
+        INNER JOIN songs_fts AS fts ON s.id = fts.docid
+        WHERE songs_fts MATCH :prefixQuery
+        ORDER BY s.title COLLATE NOCASE ASC, s.id ASC
+        LIMIT :pageSize
+    """)
+    suspend fun searchSongsFts(prefixQuery: String, pageSize: Int = 50): List<SongEntity>
+
+    // Search fallback for punctuation-only or mid-word substring queries
     @Query("""
         SELECT * FROM songs 
         WHERE title LIKE '%' || :query || '%' 

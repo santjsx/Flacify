@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +45,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,9 +69,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Pure Swiss typographic Settings screen:
- * numbered editorial chapters (01–03) matching FlacifyAuraPanel's exhibition rhythm.
- * Zero icons, zero explanatory subtitles, one word left and one quiet value right.
+ * Swiss Specimen Board Settings screen — inspired by hardware chassis plates and
+ * Teenage Engineering instrument controls. Zero generic category stacks, zero
+ * popup theme dialogs: live 3-way Theme bar, 10-bar Aura Color Keyboard,
+ * 2x2 hairline crosshair Instrument Grid with live readouts, and 3 quiet utilities.
  */
 @Composable
 fun MoreScreen(
@@ -79,6 +82,10 @@ fun MoreScreen(
     scanStatus: ScanStatus = ScanStatus.Idle,
     onEqualizerClick: () -> Unit = {},
     onSleepTimerClick: () -> Unit = {},
+    eqStateLabel: String = "Off",
+    isEqActive: Boolean = false,
+    sleepTimerLabel: String = "Off",
+    isSleepTimerActive: Boolean = false,
     isCheckingUpdate: Boolean = false,
     betaChannel: Boolean = false,
     onCheckForUpdatesClick: () -> Unit = {},
@@ -99,12 +106,12 @@ fun MoreScreen(
     val artistCount by viewModel.artistCount.collectAsStateWithLifecycle()
     val bottomClearance = rememberFloatingDockBottomClearance(hasActiveTrack = hasActiveTrack)
 
-    var showThemeDialog by remember { mutableStateOf(false) }
     var showPalettePanel by remember { mutableStateOf(false) }
     var showStorageDialog by remember { mutableStateOf(false) }
 
     val colors = FlacifyTheme.colors
     val auraTextBrush = FlacifyAura.textBrush(colors.isDark)
+    val paletteIndex = remember(auraTheme) { (AuraTheme.entries.indexOf(auraTheme) + 1).coerceAtLeast(1) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -115,58 +122,105 @@ fun MoreScreen(
             bottom = bottomClearance
         )
     ) {
+        // 1. Specimen masthead + live library ledger
         item {
-            Text(
-                text = "Settings",
-                style = FlacifyTheme.typography.displayHero.copy(
-                    fontSize = 50.sp,
-                    lineHeight = 50.sp,
-                    letterSpacing = (-2.2).sp,
-                    brush = auraTextBrush
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = "Settings",
+                    style = FlacifyTheme.typography.displayHero.copy(
+                        fontSize = 50.sp,
+                        lineHeight = 50.sp,
+                        letterSpacing = (-2.2).sp,
+                        brush = auraTextBrush
+                    )
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = BuildConfig.VERSION_NAME,
+                    style = FlacifyTheme.typography.playbackTimestamp.copy(fontSize = 11.5.sp),
+                    color = colors.tertiaryText,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "$songCount tracks  ·  $albumCount albums  ·  $artistCount artists",
+                style = FlacifyTheme.typography.playbackTimestamp.copy(
+                    fontSize = 11.sp,
+                    letterSpacing = 0.5.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                color = colors.secondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clickable(role = Role.Button) { showStorageDialog = true }
+                    .padding(vertical = 6.dp)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // 2. Inline 3-way segmented Theme bar (zero popup dialog)
+        item {
+            ThemeSegmentedBar(
+                selectedMode = themeMode,
+                onSelectMode = viewModel::setThemeMode
+            )
+            Spacer(modifier = Modifier.height(26.dp))
+        }
+
+        // 3. 10-bar live tactile Aura Color Keyboard
+        item {
+            AuraKeyboardStrip(
+                selectedTheme = auraTheme,
+                selectedIndex = paletteIndex,
+                onSelectTheme = viewModel::setAuraTheme,
+                onOpenGallery = { showPalettePanel = true }
             )
             Spacer(modifier = Modifier.height(28.dp))
         }
 
-        // 01 / APPEARANCE
+        // 4. 2x2 hairline crosshair Instrument Grid (live readouts, CLS = 0)
         item {
-            SettingSectionHeader(label = "01 / APPEARANCE")
-            MinimalSettingRow(
-                label = "Theme",
-                value = when (themeMode) {
-                    ThemeMode.SYSTEM -> "System"
-                    ThemeMode.DARK -> "Dark"
-                    ThemeMode.LIGHT -> "Paper"
-                },
-                onClick = { showThemeDialog = true }
-            )
-            PaletteSettingRow(
-                auraTheme = auraTheme,
-                onClick = { showPalettePanel = true }
-            )
-        }
-
-        // 02 / SOUND
-        item {
-            Spacer(modifier = Modifier.height(28.dp))
-            SettingSectionHeader(label = "02 / SOUND")
-            MinimalSettingRow(label = "Equalizer", value = "↗", onClick = onEqualizerClick)
-            MinimalSettingRow(label = "Sleep timer", value = "↗", onClick = onSleepTimerClick)
-        }
-
-        // 03 / STORAGE
-        item {
-            Spacer(modifier = Modifier.height(28.dp))
-            SettingSectionHeader(label = "03 / STORAGE")
-            MinimalSettingRow(
-                label = "Library",
-                value = "$songCount songs",
-                onClick = { showStorageDialog = true }
-            )
-            RescanSettingRow(
+            InstrumentCrosshairGrid(
+                eqStateLabel = eqStateLabel,
+                isEqActive = isEqActive,
+                onEqualizerClick = onEqualizerClick,
+                sleepTimerLabel = sleepTimerLabel,
+                isSleepTimerActive = isSleepTimerActive,
+                onSleepTimerClick = onSleepTimerClick,
+                songCount = songCount,
                 isScanning = isScanning,
                 scanStatus = scanStatus,
-                onClick = onRescanClick
+                onRescanClick = onRescanClick,
+                isCheckingUpdate = isCheckingUpdate,
+                betaChannel = betaChannel,
+                onCheckForUpdatesClick = onCheckForUpdatesClick
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+        }
+
+        // 5. Three quiet single-line utilities
+        item {
+            val minSteps = listOf(0, 15, 30, 60)
+            MinimalSettingRow(
+                label = "Min track length",
+                value = if (minDuration == 0) "Off" else "${minDuration}s",
+                onClick = {
+                    val idx = minSteps.indexOf(minDuration)
+                    val next = minSteps[(idx + 1) % minSteps.size]
+                    viewModel.setMinTrackDurationSec(next)
+                    toast?.show(if (next == 0) "Scanning all audio lengths" else "Min track length: ${next}s")
+                }
+            )
+            MinimalSettingRow(
+                label = "Beta channel",
+                value = if (betaChannel) "On" else "Off",
+                accentValue = betaChannel,
+                onClick = {
+                    onToggleBetaChannel()
+                    toast?.show(if (!betaChannel) "Beta channel enabled" else "Stable channel enabled")
+                }
             )
             MinimalSettingRow(
                 label = if (clearingArtwork) "Clearing…" else "Clear cache",
@@ -191,29 +245,17 @@ fun MoreScreen(
             )
         }
 
-        // 04 / UPDATES
+        // 6. Quiet hardware specimen colophon
         item {
             Spacer(modifier = Modifier.height(28.dp))
-            SettingSectionHeader(label = "04 / UPDATES")
-            MinimalSettingRow(
-                label = "Check for updates",
-                value = if (isCheckingUpdate) "Checking" else "↗",
-                enabled = !isCheckingUpdate,
-                onClick = onCheckForUpdatesClick
-            )
-            MinimalSettingRow(
-                label = "Beta channel",
-                value = if (betaChannel) "On" else "Off",
-                onClick = onToggleBetaChannel
-            )
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(36.dp))
             Text(
-                text = "flacify ${BuildConfig.VERSION_NAME}",
-                style = FlacifyTheme.typography.playbackTimestamp,
-                color = colors.tertiaryText
+                text = "FLACIFY  ·  BUILD ${BuildConfig.VERSION_CODE}  ·  ANDROID 10+",
+                style = FlacifyTheme.typography.playbackTimestamp.copy(
+                    fontSize = 10.sp,
+                    letterSpacing = 1.1.sp
+                ),
+                color = colors.tertiaryText,
+                maxLines = 1
             )
         }
     }
@@ -225,71 +267,6 @@ fun MoreScreen(
             onSelectTheme = viewModel::setAuraTheme,
             onSelectMode = viewModel::setThemeMode,
             onDismiss = { showPalettePanel = false }
-        )
-    }
-
-    if (showThemeDialog) {
-        FlacifyGlassDialog(
-            onDismissRequest = { showThemeDialog = false },
-            title = {
-                Text(
-                    text = "Theme",
-                    style = FlacifyTheme.typography.heading2,
-                    color = colors.primaryText
-                )
-            },
-            text = {
-                Column {
-                    ThemeMode.entries.forEach { mode ->
-                        val label = when (mode) {
-                            ThemeMode.SYSTEM -> "System"
-                            ThemeMode.DARK -> "Dark"
-                            ThemeMode.LIGHT -> "Paper"
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.setThemeMode(mode)
-                                    showThemeDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = themeMode == mode,
-                                onClick = {
-                                    viewModel.setThemeMode(mode)
-                                    showThemeDialog = false
-                                },
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = colors.primaryText,
-                                    unselectedColor = colors.tertiaryText
-                                )
-                            )
-                            Text(
-                                text = label,
-                                style = FlacifyTheme.typography.bodyLarge,
-                                color = colors.primaryText,
-                                modifier = Modifier.padding(start = 8.dp)
-                            )
-                        }
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-                    }
-                }
-            },
-            confirmButton = {
-                Box(
-                    modifier = Modifier
-                        .clip(FlacifyTheme.shapes.micro)
-                        .background(colors.accent)
-                        .clickable { showThemeDialog = false }
-                        .padding(horizontal = 22.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Done", color = colors.onAccent, style = FlacifyTheme.typography.primaryButton, maxLines = 1)
-                }
-            }
         )
     }
 
@@ -308,7 +285,7 @@ fun MoreScreen(
                     StatLine("Songs", songCount.toString())
                     StatLine("Albums", albumCount.toString())
                     StatLine("Artists", artistCount.toString())
-                    StatLine("Min length", "${minDuration}s")
+                    StatLine("Min length", if (minDuration == 0) "Off" else "${minDuration}s")
                 }
             },
             confirmButton = {
@@ -328,60 +305,473 @@ fun MoreScreen(
 }
 
 @Composable
-private fun PaletteSettingRow(
-    auraTheme: AuraTheme,
-    onClick: () -> Unit
+private fun ThemeSegmentedBar(
+    selectedMode: ThemeMode,
+    onSelectMode: (ThemeMode) -> Unit
 ) {
     val colors = FlacifyTheme.colors
-    val borderTint = if (colors.isDark) Color.White.copy(alpha = 0.18f) else colors.primaryText.copy(alpha = 0.16f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .border(0.5.dp, colors.divider, RectangleShape)
+    ) {
+        ThemeMode.entries.forEachIndexed { index, mode ->
+            val selected = mode == selectedMode
+            val label = when (mode) {
+                ThemeMode.SYSTEM -> "System"
+                ThemeMode.DARK -> "Dark"
+                ThemeMode.LIGHT -> "Paper"
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(if (selected) colors.accent else Color.Transparent)
+                    .clickable(role = Role.RadioButton) { onSelectMode(mode) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = FlacifyTheme.typography.bodyMedium.copy(
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    color = if (selected) colors.onAccent else colors.secondaryText,
+                    maxLines = 1
+                )
+            }
+            if (index < ThemeMode.entries.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .width(0.5.dp)
+                        .fillMaxHeight()
+                        .background(colors.divider)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuraKeyboardStrip(
+    selectedTheme: AuraTheme,
+    selectedIndex: Int,
+    onSelectTheme: (AuraTheme) -> Unit,
+    onOpenGallery: () -> Unit
+) {
+    val colors = FlacifyTheme.colors
+    val auraTextBrush = FlacifyAura.textBrush(colors.isDark)
+    val swatchBorder = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.primaryText.copy(alpha = 0.14f)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 20.dp),
+                .padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Palette",
-                style = FlacifyTheme.typography.bodyLarge.copy(
-                    fontSize = 18.sp,
-                    letterSpacing = (-0.3).sp,
-                    fontWeight = FontWeight.Normal
+                text = selectedTheme.displayName,
+                style = FlacifyTheme.typography.heading2.copy(
+                    fontSize = 19.sp,
+                    letterSpacing = (-0.4).sp,
+                    brush = auraTextBrush
                 ),
-                color = colors.primaryText
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = auraTheme.displayName,
-                    style = FlacifyTheme.typography.bodyMedium,
-                    color = colors.tertiaryText,
-                    maxLines = 1
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Box(
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "${selectedIndex.toString().padStart(2, '0')} / ${AuraTheme.entries.size}  ·  All ↗",
+                style = FlacifyTheme.typography.playbackTimestamp.copy(fontSize = 11.sp),
+                color = colors.tertiaryText,
+                maxLines = 1,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = onOpenGallery)
+                    .padding(vertical = 10.dp, horizontal = 4.dp)
+            )
+        }
+
+        // 10 tactile vertical swatch bars — 1-tap instant live theme switching (CLS = 0)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            AuraTheme.entries.forEach { theme ->
+                val isSelected = theme == selectedTheme
+                Column(
                     modifier = Modifier
-                        .width(28.dp)
-                        .height(10.dp)
-                        .clip(RectangleShape)
-                        .background(auraTheme.palette.swatchBrush)
+                        .weight(1f)
+                        .height(44.dp)
+                        .semantics { contentDescription = theme.displayName }
+                        .clickable(role = Role.RadioButton) { onSelectTheme(theme) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Top
                 ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val stroke = 0.5.dp.toPx()
-                        val inset = stroke / 2f
-                        drawRect(
-                            color = borderTint,
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - stroke, size.height - stroke),
-                            style = Stroke(width = stroke)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(30.dp)
+                            .background(theme.palette.swatchBrush)
+                    ) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val stroke = 0.5.dp.toPx()
+                            val inset = stroke / 2f
+                            drawRect(
+                                color = if (isSelected) colors.primaryText else swatchBorder,
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                style = Stroke(width = if (isSelected) stroke * 2f else stroke)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.7f)
+                            .height(1.5.dp)
+                            .background(if (isSelected) colors.primaryText else Color.Transparent)
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InstrumentCrosshairGrid(
+    eqStateLabel: String,
+    isEqActive: Boolean,
+    onEqualizerClick: () -> Unit,
+    sleepTimerLabel: String,
+    isSleepTimerActive: Boolean,
+    onSleepTimerClick: () -> Unit,
+    songCount: Int,
+    isScanning: Boolean,
+    scanStatus: ScanStatus,
+    onRescanClick: () -> Unit,
+    isCheckingUpdate: Boolean,
+    betaChannel: Boolean,
+    onCheckForUpdatesClick: () -> Unit
+) {
+    val colors = FlacifyTheme.colors
+    val reducedMotion = LocalReducedMotion.current
+    val haloColor = FlacifyAura.haloColor(colors.isDark)
+    val headColor = FlacifyAura.headColor(colors.isDark)
+
+    // Guaranteed serene 1050ms hairline sweep for Rescan tile even when 0 new tracks found
+    val latestIsScanning by rememberUpdatedState(isScanning)
+    val latestScanStatus by rememberUpdatedState(scanStatus)
+    var pulseTrigger by remember { mutableIntStateOf(0) }
+    var isAnimatingScan by remember { mutableStateOf(false) }
+    var scanResultLabel by remember { mutableStateOf<String?>(null) }
+    val scanSweep = remember { Animatable(0f) }
+    val scanAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(isScanning) {
+        if (isScanning && !isAnimatingScan) pulseTrigger++
+    }
+    LaunchedEffect(pulseTrigger) {
+        if (pulseTrigger == 0) return@LaunchedEffect
+        isAnimatingScan = true
+        scanResultLabel = null
+        scanAlpha.snapTo(1f)
+        if (reducedMotion) {
+            scanSweep.snapTo(0.5f)
+            scanAlpha.animateTo(0.45f, tween(450, easing = RescanEase))
+            scanAlpha.animateTo(1f, tween(450, easing = RescanEase))
+        } else {
+            do {
+                scanSweep.snapTo(0f)
+                scanSweep.animateTo(1f, tween(1050, easing = RescanEase))
+            } while (latestIsScanning)
+        }
+        scanResultLabel = when (val result = latestScanStatus) {
+            is ScanStatus.Completed -> if (result.addedCount > 0) "+${result.addedCount} added" else "Up to date"
+            is ScanStatus.Error -> "Failed"
+            else -> "Up to date"
+        }
+        scanAlpha.animateTo(0f, tween(260, easing = RescanEase))
+        isAnimatingScan = false
+        delay(1800L)
+        if (!latestIsScanning && !isAnimatingScan) scanResultLabel = null
+    }
+
+    // Subtle hairline sweep for Update tile while checking GitHub Releases
+    val latestChecking by rememberUpdatedState(isCheckingUpdate)
+    val updateSweep = remember { Animatable(0f) }
+    val updateAlpha = remember { Animatable(0f) }
+    LaunchedEffect(isCheckingUpdate) {
+        if (!isCheckingUpdate) return@LaunchedEffect
+        updateAlpha.snapTo(1f)
+        if (reducedMotion) {
+            updateSweep.snapTo(0.5f)
+            while (latestChecking) {
+                updateAlpha.animateTo(0.45f, tween(450, easing = RescanEase))
+                updateAlpha.animateTo(1f, tween(450, easing = RescanEase))
+            }
+        } else {
+            while (latestChecking) {
+                updateSweep.snapTo(0f)
+                updateSweep.animateTo(1f, tween(950, easing = RescanEase))
+            }
+        }
+        updateAlpha.animateTo(0f, tween(220, easing = RescanEase))
+    }
+
+    val scanBusy = isScanning || isAnimatingScan
+    val scanReadout = when {
+        scanBusy -> "Scanning"
+        scanResultLabel != null -> scanResultLabel.orEmpty()
+        else -> "$songCount tracks"
+    }
+    val updateReadout = when {
+        isCheckingUpdate -> "Checking"
+        betaChannel -> "Beta · v${BuildConfig.VERSION_NAME}"
+        else -> "v${BuildConfig.VERSION_NAME}"
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+
+        // Row 1: EQ | Sleep
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+        ) {
+            InstrumentTile(
+                microLabel = "EQ",
+                title = "Equalizer",
+                readout = eqStateLabel,
+                accentReadout = isEqActive,
+                onClick = onEqualizerClick,
+                contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp, end = 16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .fillMaxHeight()
+                    .background(colors.divider)
+            )
+            InstrumentTile(
+                microLabel = "TIMER",
+                title = "Sleep",
+                readout = sleepTimerLabel,
+                accentReadout = isSleepTimerActive,
+                onClick = onSleepTimerClick,
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+
+        // Crosshair horizontal hairline with per-half live aura sweep slots
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HairlineSweepBar(
+                progress = scanSweep.value,
+                alpha = scanAlpha.value,
+                headColor = headColor,
+                haloColor = haloColor,
+                reducedMotion = reducedMotion,
+                modifier = Modifier.weight(1f)
+            )
+            HairlineSweepBar(
+                progress = updateSweep.value,
+                alpha = updateAlpha.value,
+                headColor = headColor,
+                haloColor = haloColor,
+                reducedMotion = reducedMotion,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        // Row 2: Rescan | Update
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+        ) {
+            InstrumentTile(
+                microLabel = "INDEX",
+                title = "Rescan",
+                readout = scanReadout,
+                accentReadout = scanBusy || scanResultLabel != null,
+                enabled = !scanBusy,
+                onClick = {
+                    pulseTrigger++
+                    onRescanClick()
+                },
+                contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp, end = 16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .fillMaxHeight()
+                    .background(colors.divider)
+            )
+            InstrumentTile(
+                microLabel = "BUILD",
+                title = "Update",
+                readout = updateReadout,
+                accentReadout = isCheckingUpdate,
+                enabled = !isCheckingUpdate,
+                onClick = onCheckForUpdatesClick,
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+
+        HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+    }
+}
+
+@Composable
+private fun InstrumentTile(
+    microLabel: String,
+    title: String,
+    readout: String,
+    accentReadout: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier
+) {
+    val colors = FlacifyTheme.colors
+    val auraTextBrush = FlacifyAura.textBrush(colors.isDark)
+
+    Column(
+        modifier = modifier
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = microLabel,
+                style = FlacifyTheme.typography.playbackTimestamp.copy(
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                color = colors.tertiaryText,
+                maxLines = 1
+            )
+            Text(
+                text = "↗",
+                style = FlacifyTheme.typography.bodyMedium.copy(
+                    fontSize = 12.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                color = colors.tertiaryText,
+                maxLines = 1
+            )
+        }
+
+        Column {
+            Text(
+                text = title,
+                style = FlacifyTheme.typography.heading2.copy(
+                    fontSize = 22.sp,
+                    lineHeight = 25.sp,
+                    letterSpacing = (-0.6).sp,
+                    fontWeight = FontWeight.Medium,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                color = colors.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = readout,
+                style = if (accentReadout) {
+                    FlacifyTheme.typography.playbackTimestamp.copy(
+                        fontSize = 11.sp,
+                        brush = auraTextBrush,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                } else {
+                    FlacifyTheme.typography.playbackTimestamp.copy(
+                        fontSize = 11.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                },
+                color = if (accentReadout) Color.Unspecified else colors.tertiaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HairlineSweepBar(
+    progress: Float,
+    alpha: Float,
+    headColor: Color,
+    haloColor: Color,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = FlacifyTheme.colors
+    Box(
+        modifier = modifier.height(1.5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            if (alpha <= 0.01f) return@Canvas
+            val w = size.width
+            val h = size.height
+            if (reducedMotion) {
+                drawRect(
+                    color = headColor.copy(alpha = alpha * 0.85f),
+                    topLeft = Offset.Zero,
+                    size = Size(w, h)
+                )
+            } else {
+                val segWidth = w * 0.48f
+                val startX = (w + segWidth) * progress - segWidth
+                val endX = startX + segWidth
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        0.5f to headColor.copy(alpha = alpha),
+                        0.85f to haloColor.copy(alpha = alpha * 0.7f),
+                        1.0f to Color.Transparent,
+                        startX = startX,
+                        endX = endX
+                    ),
+                    topLeft = Offset(startX.coerceAtLeast(0f), 0f),
+                    size = Size(
+                        width = (endX.coerceAtMost(w) - startX.coerceAtLeast(0f)).coerceAtLeast(0f),
+                        height = h
+                    )
+                )
+            }
+        }
     }
 }
 
@@ -587,202 +977,48 @@ private fun PalettePickerPanel(
 
 private val RescanEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-/**
- * Minimal hairline rescan row: the bottom divider itself sweeps with a calm
- * aura pulse for at least one full cycle (even when 0 new tracks are found),
- * then settles quietly with an inline result label. Zero spinners, CLS = 0.
- */
-@Composable
-private fun RescanSettingRow(
-    isScanning: Boolean,
-    scanStatus: ScanStatus,
-    onClick: () -> Unit
-) {
-    val colors = FlacifyTheme.colors
-    val reducedMotion = LocalReducedMotion.current
-    val haloColor = FlacifyAura.haloColor(colors.isDark)
-    val headColor = FlacifyAura.headColor(colors.isDark)
-
-    val latestIsScanning by rememberUpdatedState(isScanning)
-    val latestScanStatus by rememberUpdatedState(scanStatus)
-
-    var pulseTrigger by remember { mutableIntStateOf(0) }
-    var isAnimating by remember { mutableStateOf(false) }
-    var statusLabel by remember { mutableStateOf<String?>(null) }
-    val sweepProgress = remember { Animatable(0f) }
-    val sweepAlpha = remember { Animatable(0f) }
-
-    // Trigger pulse if scan started externally (e.g., from Library screen)
-    LaunchedEffect(isScanning) {
-        if (isScanning && !isAnimating) pulseTrigger++
-    }
-
-    // Keyed only on pulseTrigger so isScanning flipping false mid-sweep never cancels the animation
-    LaunchedEffect(pulseTrigger) {
-        if (pulseTrigger == 0) return@LaunchedEffect
-        isAnimating = true
-        statusLabel = null
-        sweepAlpha.snapTo(1f)
-
-        // Guarantee at least one serene 1050ms sweep even if storage scan finishes instantaneously
-        if (reducedMotion) {
-            sweepProgress.snapTo(0.5f)
-            sweepAlpha.animateTo(0.45f, tween(450, easing = RescanEase))
-            sweepAlpha.animateTo(1f, tween(450, easing = RescanEase))
-        } else {
-            do {
-                sweepProgress.snapTo(0f)
-                sweepProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1050, easing = RescanEase)
-                )
-            } while (latestIsScanning)
-        }
-
-        statusLabel = when (val result = latestScanStatus) {
-            is ScanStatus.Completed -> if (result.addedCount > 0) "+${result.addedCount} added" else "Up to date"
-            is ScanStatus.Error -> "Failed"
-            else -> "Up to date"
-        }
-
-        sweepAlpha.animateTo(0f, tween(durationMillis = 260, easing = RescanEase))
-        isAnimating = false
-
-        delay(1800L)
-        if (!latestIsScanning && !isAnimating) statusLabel = null
-    }
-
-    val busy = isScanning || isAnimating
-    val trailingText = when {
-        busy -> "Scanning"
-        statusLabel != null -> statusLabel.orEmpty()
-        else -> "↗"
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !busy) {
-                    pulseTrigger++
-                    onClick()
-                }
-                .padding(vertical = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Rescan",
-                style = FlacifyTheme.typography.bodyLarge.copy(
-                    fontSize = 18.sp,
-                    letterSpacing = (-0.3).sp,
-                    fontWeight = FontWeight.Normal
-                ),
-                color = colors.primaryText
-            )
-            Text(
-                text = trailingText,
-                style = FlacifyTheme.typography.bodyMedium,
-                color = if (busy || statusLabel != null) colors.secondaryText else colors.tertiaryText,
-                maxLines = 1
-            )
-        }
-
-        // Fixed 1.5dp slot (CLS = 0): quiet hairline + luminous traveling pulse
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.5.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val alpha = sweepAlpha.value
-                if (alpha <= 0.01f) return@Canvas
-                val w = size.width
-                val h = size.height
-                if (reducedMotion) {
-                    drawRect(
-                        color = headColor.copy(alpha = alpha * 0.85f),
-                        topLeft = Offset.Zero,
-                        size = Size(w, h)
-                    )
-                } else {
-                    val segWidth = w * 0.34f
-                    val startX = (w + segWidth) * sweepProgress.value - segWidth
-                    val endX = startX + segWidth
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            0.0f to Color.Transparent,
-                            0.5f to headColor.copy(alpha = alpha),
-                            0.85f to haloColor.copy(alpha = alpha * 0.7f),
-                            1.0f to Color.Transparent,
-                            startX = startX,
-                            endX = endX
-                        ),
-                        topLeft = Offset(startX.coerceAtLeast(0f), 0f),
-                        size = Size(
-                            width = (endX.coerceAtMost(w) - startX.coerceAtLeast(0f)).coerceAtLeast(0f),
-                            height = h
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingSectionHeader(label: String) {
-    val colors = FlacifyTheme.colors
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = FlacifyTheme.typography.playbackTimestamp.copy(
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
-                letterSpacing = 1.4.sp,
-                fontWeight = FontWeight.Medium
-            ),
-            color = colors.tertiaryText,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-    }
-}
-
 @Composable
 private fun MinimalSettingRow(
     label: String,
     value: String,
+    accentValue: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val colors = FlacifyTheme.colors
+    val auraTextBrush = FlacifyAura.textBrush(colors.isDark)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 20.dp),
+                .heightIn(min = 54.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(vertical = 15.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
                 style = FlacifyTheme.typography.bodyLarge.copy(
-                    fontSize = 18.sp,
-                    letterSpacing = (-0.3).sp,
-                    fontWeight = FontWeight.Normal
+                    fontSize = 16.5.sp,
+                    letterSpacing = (-0.25).sp,
+                    fontWeight = FontWeight.Normal,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
                 ),
                 color = if (enabled) colors.primaryText else colors.tertiaryText
             )
             if (value.isNotEmpty()) {
                 Text(
                     text = value,
-                    style = FlacifyTheme.typography.bodyMedium,
-                    color = colors.tertiaryText
+                    style = if (accentValue) {
+                        FlacifyTheme.typography.playbackTimestamp.copy(
+                            fontSize = 11.5.sp,
+                            brush = auraTextBrush
+                        )
+                    } else {
+                        FlacifyTheme.typography.playbackTimestamp.copy(fontSize = 11.5.sp)
+                    },
+                    color = if (accentValue) Color.Unspecified else colors.tertiaryText
                 )
             }
         }
