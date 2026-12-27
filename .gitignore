@@ -1,0 +1,68 @@
+# Android build outputs
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+build/
+*/build/
+bin/
+gen/
+out/
+
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+buildOutputCleanupCache/
+kotlin-js-store/
+
+# Local SDK & machine configuration
+local.properties
+
+# ProGuard / R8 local files
+proguard/
+*.pro.user
+
+# Android Studio & IntelliJ IDEA
+*.iml
+.idea/
+.navigation/
+captures/
+
+# Visual Studio Code
+.vscode/
+
+# Native builds
+.externalNativeBuild/
+.cxx/
+
+# Signing keys & secrets
+*.jks
+*.keystore
+signing.properties
+.env
+.env.*
+
+# Logs & diagnostic reports
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# OS artifacts
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+
+# Private local development files & original captures
+/DEFECT_LEDGER.md
+/agents.md
+/AGENTS.md
+/TECH_SPEC.md
+/screenshots/
+/backups/
+/.impeccable/
