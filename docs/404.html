@@ -3,13 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem("flacify-scheme");
+      if (s === "light" || s === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+      var a = localStorage.getItem("flacify-aura");
+      if (a && /^[a-z-]+$/.test(a)) {
+        document.documentElement.dataset.aura = a;
+      }
+    } catch (e) {}
+  </script>
   <title>Page not found — Flacify</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#ECEBE6">
+  <meta name="theme-color" content="#ECEBE6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="icon" type="image/png" sizes="32x32" href="/Flacify/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/Flacify/styles.css">
 </head>
 <body>
+  <div class="aura-backdrop" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/Flacify/" aria-label="Flacify home">
@@ -22,7 +37,6 @@
 
   <main class="hero">
     <div class="container">
-      <p class="eyebrow tabular">404</p>
       <h1 class="hero-title">Page not found.</h1>
       <p class="hero-lede">That link does not exist on this site.</p>
       <div class="hero-actions">

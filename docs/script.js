@@ -1,7 +1,50 @@
 (() => {
   'use strict';
 
-  // 1. Compact header Download link appears only after hero CTA scrolls out of view
+  const SCHEME_KEY = 'flacify-scheme';
+  const AURA_KEY = 'flacify-aura';
+
+  // 1. Two-state Paper / OLED theme toggle synced to <meta name="color-scheme">
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  const themeToggle = document.querySelector('[data-theme-toggle]');
+  const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function getRenderedScheme() {
+    const content = schemeMeta ? schemeMeta.getAttribute('content') : 'light dark';
+    if (content === 'dark' || content === 'light') return content;
+    return darkMedia.matches ? 'dark' : 'light';
+  }
+
+  function applyScheme(value) {
+    if (!schemeMeta) return;
+    schemeMeta.setAttribute('content', value || 'light dark');
+  }
+
+  if (themeToggle && schemeMeta) {
+    themeToggle.addEventListener('click', () => {
+      const target = getRenderedScheme() === 'dark' ? 'light' : 'dark';
+      const system = darkMedia.matches ? 'dark' : 'light';
+      try {
+        if (target === system) {
+          localStorage.removeItem(SCHEME_KEY);
+          applyScheme('light dark');
+        } else {
+          localStorage.setItem(SCHEME_KEY, target);
+          applyScheme(target);
+        }
+      } catch {
+        applyScheme(target === system ? 'light dark' : target);
+      }
+    });
+
+    window.addEventListener('storage', (event) => {
+      if (event.key === SCHEME_KEY) {
+        applyScheme(event.newValue === 'dark' || event.newValue === 'light' ? event.newValue : 'light dark');
+      }
+    });
+  }
+
+  // 2. Compact header Download link appears only after hero CTA scrolls out of view
   const heroCta = document.getElementById('hero-cta');
   const headerDownload = document.querySelector('[data-header-download]');
 
@@ -19,7 +62,85 @@
     observer.observe(heroCta);
   }
 
-  // 2. Accessible Interface Showcase tablist with compositor-only indicator
+  // 3. Copy SHA-256 checksum with fixed-footprint state swap
+  const copyBtn = document.querySelector('[data-copy-checksum]');
+  if (copyBtn) {
+    let copyTimer = 0;
+    copyBtn.addEventListener('click', async () => {
+      const hash = copyBtn.getAttribute('data-copy-checksum') || '';
+      if (!hash) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(hash);
+        } else {
+          const area = document.createElement('textarea');
+          area.value = hash;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        copyBtn.classList.add('is-copied');
+        window.clearTimeout(copyTimer);
+        copyTimer = window.setTimeout(() => copyBtn.classList.remove('is-copied'), 1800);
+      } catch {
+        // Ignore clipboard denials silently
+      }
+    });
+  }
+
+  // 4. Interactive 10-bar Aura Palette Keyboard (mirrors FlacifyAura.kt)
+  const auraPicker = document.querySelector('[data-aura-picker]');
+  if (auraPicker) {
+    const keys = Array.from(auraPicker.querySelectorAll('[data-aura-choice]'));
+    const labelEl = auraPicker.querySelector('[data-aura-name]');
+
+    function selectAura(choice, { persist = true, focus = false } = {}) {
+      const match = keys.find((k) => k.getAttribute('data-aura-choice') === choice);
+      if (!match) return;
+      document.documentElement.dataset.aura = choice;
+      keys.forEach((k) => {
+        const active = k === match;
+        k.setAttribute('aria-checked', active ? 'true' : 'false');
+        k.setAttribute('tabindex', active ? '0' : '-1');
+      });
+      if (labelEl) {
+        labelEl.textContent = match.getAttribute('data-label') || '';
+      }
+      if (persist) {
+        try {
+          localStorage.setItem(AURA_KEY, choice);
+        } catch {}
+      }
+      if (focus) match.focus();
+    }
+
+    const initialAura = document.documentElement.dataset.aura || 'eid-serenity';
+    selectAura(initialAura, { persist: false });
+
+    keys.forEach((key) => {
+      key.addEventListener('click', () => {
+        selectAura(key.getAttribute('data-aura-choice'));
+      });
+    });
+
+    auraPicker.addEventListener('keydown', (event) => {
+      const current = keys.findIndex((k) => k.getAttribute('aria-checked') === 'true');
+      let next = current;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % keys.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + keys.length) % keys.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = keys.length - 1;
+      else return;
+      event.preventDefault();
+      selectAura(keys[next].getAttribute('data-aura-choice'), { focus: true });
+    });
+  }
+
+  // 5. Accessible Interface Showcase tablist with compositor-only indicator
   const showcase = document.querySelector('[data-showcase]');
   if (!showcase) return;
 
@@ -44,10 +165,10 @@
 
     if (desktopQuery.matches) {
       indicator.style.setProperty('--ind-y', `${tab.offsetTop}px`);
-      indicator.style.setProperty('--ind-h', `${tab.offsetHeight}`);
+      indicator.style.setProperty('--ind-sy', `${(tab.offsetHeight / 52).toFixed(4)}`);
     } else {
       indicator.style.setProperty('--ind-x', `${tab.offsetLeft}px`);
-      indicator.style.setProperty('--ind-w', `${tab.offsetWidth}`);
+      indicator.style.setProperty('--ind-sx', `${(tab.offsetWidth / 100).toFixed(4)}`);
     }
   }
 
@@ -66,7 +187,6 @@
       if (selected) {
         panel.removeAttribute('hidden');
         panel.setAttribute('tabindex', '0');
-        // Force style commit so opacity/transform transitions cleanly on rapid switching
         requestAnimationFrame(() => {
           if (activeIndex === i) panel.classList.add('is-active');
         });
@@ -92,9 +212,7 @@
 
     updateIndicator(index);
 
-    if (focusTab) {
-      tabs[index].focus();
-    }
+    if (focusTab) tabs[index].focus();
 
     if (!desktopQuery.matches) {
       tabs[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -111,17 +229,11 @@
     const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
     let next = activeIndex;
 
-    if (event.key === nextKey) {
-      next = (activeIndex + 1) % tabs.length;
-    } else if (event.key === prevKey) {
-      next = (activeIndex - 1 + tabs.length) % tabs.length;
-    } else if (event.key === 'Home') {
-      next = 0;
-    } else if (event.key === 'End') {
-      next = tabs.length - 1;
-    } else {
-      return;
-    }
+    if (event.key === nextKey) next = (activeIndex + 1) % tabs.length;
+    else if (event.key === prevKey) next = (activeIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    else return;
 
     event.preventDefault();
     selectTab(next, { focusTab: true });
@@ -131,9 +243,11 @@
     panel.addEventListener('beforematch', () => selectTab(i));
   });
 
-  // Enable compositor-transformed indicator once JS is active
   tablist.classList.add('has-js-indicator');
   updateIndicator(activeIndex);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => tablist.classList.add('indicator-ready'));
+  });
 
   let resizeTimer = 0;
   window.addEventListener(
