@@ -189,6 +189,41 @@ class ArtistIdentityAndArtworkTest {
         assertTrue(info.toString().contains("512px-Rahman.jpg"))
     }
 
+    @Test
+    fun wikidataSearchFallbackRequiresMusicRoleAndRejectsAmbiguity() {
+        val rahmanJson = """
+            {
+              "search": [
+                {"id": "Q108560", "label": "A. R. Rahman", "description": "Indian composer and musician"},
+                {"id": "Q123314441", "label": "A.R. Rahman and the aesthetic transformation of Indian film scores", "description": "scientific article published in 2017"}
+              ]
+            }
+        """.trimIndent()
+        val found = MusicBrainzWikimediaFetcher.parseBestWikidataArtistId(rahmanJson, "ar rahman")
+        assertTrue(found.toString().contains("Q108560"))
+
+        val nonMusicJson = """
+            {
+              "search": [
+                {"id": "Q999", "label": "Karthik", "description": "village in India"}
+              ]
+            }
+        """.trimIndent()
+        val rejected = MusicBrainzWikimediaFetcher.parseBestWikidataArtistId(nonMusicJson, "karthik")
+        assertTrue(rejected.toString().contains("wd_no_confident_match"))
+
+        val ambiguousMusicJson = """
+            {
+              "search": [
+                {"id": "Q1", "label": "Arjun", "description": "Indian playback singer"},
+                {"id": "Q2", "label": "Arjun", "description": "Sri Lankan singer and songwriter"}
+              ]
+            }
+        """.trimIndent()
+        val ambiguous = MusicBrainzWikimediaFetcher.parseBestWikidataArtistId(ambiguousMusicJson, "arjun")
+        assertTrue(ambiguous.toString().contains("ambiguous"))
+    }
+
     // TEST 29: Play All includes the complete unpaginated collection without duplicates
     @Test
     fun playAllForArtistQueuesCompleteDeduplicatedCollection() = runTest(testDispatcher) {

@@ -103,6 +103,8 @@ fun ArtistArtworkView(
                 model = request,
                 contentDescription = "${artist.name} image",
                 contentScale = ContentScale.Crop,
+                // Upper-center framing keeps heads/faces visible on portrait artist photos
+                alignment = androidx.compose.ui.BiasAlignment(0f, -0.65f),
                 modifier = Modifier.fillMaxSize()
             )
         }

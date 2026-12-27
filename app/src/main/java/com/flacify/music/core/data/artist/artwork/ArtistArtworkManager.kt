@@ -177,7 +177,11 @@ class ArtistArtworkManager @Inject constructor(
                     is ArtistArtworkFetchResult.RateLimited -> {
                         artistDao.markArtworkLookupDeferred(
                             artistId = artistId,
-                            source = fresh.artworkSource ?: "error",
+                            source = if (!fresh.cachedImagePath.isNullOrBlank() && File(fresh.cachedImagePath).exists()) {
+                                fresh.artworkSource ?: "wikimedia"
+                            } else {
+                                "none"
+                            },
                             nextRetryAt = now + result.retryAfterMs,
                             updatedAt = now
                         )
@@ -185,7 +189,11 @@ class ArtistArtworkManager @Inject constructor(
                     is ArtistArtworkFetchResult.TransientError -> {
                         artistDao.markArtworkLookupDeferred(
                             artistId = artistId,
-                            source = fresh.artworkSource ?: "error",
+                            source = if (!fresh.cachedImagePath.isNullOrBlank() && File(fresh.cachedImagePath).exists()) {
+                                fresh.artworkSource ?: "wikimedia"
+                            } else {
+                                "none"
+                            },
                             nextRetryAt = now + TRANSIENT_ERROR_BACKOFF_MS,
                             updatedAt = now
                         )

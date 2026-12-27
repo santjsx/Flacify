@@ -1508,7 +1508,7 @@ private fun ArtistDetailScreen(
                                             }
                                         )
                                     }
-                                    if (!artist.artworkLicense.isNullOrBlank() || !artist.artworkSource.isNullOrBlank()) {
+                                    if (!artist.cachedImagePath.isNullOrBlank() && !artist.artworkLicense.isNullOrBlank()) {
                                         FlacifyGlassMenuItem(
                                             text = "Image credits",
                                             selected = false,

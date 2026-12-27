@@ -86,22 +86,51 @@ class MusicBrainzWikimediaFetcher @Inject constructor() : ArtistImageFetcher {
         var resolvedMbid = existingMusicBrainzId?.takeIf { it.isNotBlank() }
         var resolvedWikidataId = existingWikidataId?.takeIf { it.isNotBlank() }
 
-        // Step 1: Resolve Wikidata QID via MusicBrainz if missing
+        // Step 1: Resolve Wikidata QID via MusicBrainz (preferred), falling back conservatively
+        // to Wikidata entity search if MusicBrainz is unavailable/rate-limited (e.g. HTTP 503/429).
+        var mbFailure: ArtistArtworkFetchResult? = null
         if (resolvedWikidataId == null) {
             if (resolvedMbid == null) {
                 when (val searchResult = searchMusicBrainzArtist(canonicalName, normalizedTarget)) {
                     is MbLookupResult.FoundId -> resolvedMbid = searchResult.id
-                    is MbLookupResult.NotFound -> return ArtistArtworkFetchResult.NotFound(searchResult.reason)
-                    is MbLookupResult.RateLimited -> return ArtistArtworkFetchResult.RateLimited(searchResult.retryAfterMs)
-                    is MbLookupResult.Error -> return ArtistArtworkFetchResult.TransientError(searchResult.message, searchResult.code)
+                    is MbLookupResult.NotFound -> {
+                        if (searchResult.reason == "ambiguous_artist") {
+                            return ArtistArtworkFetchResult.NotFound(searchResult.reason)
+                        }
+                        mbFailure = ArtistArtworkFetchResult.NotFound(searchResult.reason)
+                    }
+                    is MbLookupResult.RateLimited -> {
+                        mbFailure = ArtistArtworkFetchResult.RateLimited(searchResult.retryAfterMs)
+                    }
+                    is MbLookupResult.Error -> {
+                        mbFailure = ArtistArtworkFetchResult.TransientError(searchResult.message, searchResult.code)
+                    }
                 }
             }
 
-            when (val relResult = fetchWikidataIdFromMusicBrainz(resolvedMbid)) {
-                is MbLookupResult.FoundId -> resolvedWikidataId = relResult.id
-                is MbLookupResult.NotFound -> return ArtistArtworkFetchResult.NotFound(relResult.reason)
-                is MbLookupResult.RateLimited -> return ArtistArtworkFetchResult.RateLimited(relResult.retryAfterMs)
-                is MbLookupResult.Error -> return ArtistArtworkFetchResult.TransientError(relResult.message, relResult.code)
+            if (resolvedMbid != null) {
+                when (val relResult = fetchWikidataIdFromMusicBrainz(resolvedMbid)) {
+                    is MbLookupResult.FoundId -> resolvedWikidataId = relResult.id
+                    is MbLookupResult.NotFound -> mbFailure = ArtistArtworkFetchResult.NotFound(relResult.reason)
+                    is MbLookupResult.RateLimited -> mbFailure = ArtistArtworkFetchResult.RateLimited(relResult.retryAfterMs)
+                    is MbLookupResult.Error -> mbFailure = ArtistArtworkFetchResult.TransientError(relResult.message, relResult.code)
+                }
+            }
+
+            // Conservative Wikidata fallback when MusicBrainz is temporarily down or lacked a link
+            if (resolvedWikidataId == null) {
+                when (val wdSearch = searchWikidataMusicArtist(canonicalName, normalizedTarget)) {
+                    is MbLookupResult.FoundId -> resolvedWikidataId = wdSearch.id
+                    is MbLookupResult.NotFound -> {
+                        return mbFailure ?: ArtistArtworkFetchResult.NotFound(wdSearch.reason)
+                    }
+                    is MbLookupResult.RateLimited -> {
+                        return ArtistArtworkFetchResult.RateLimited(wdSearch.retryAfterMs)
+                    }
+                    is MbLookupResult.Error -> {
+                        return mbFailure ?: ArtistArtworkFetchResult.TransientError(wdSearch.message, wdSearch.code)
+                    }
+                }
             }
         }
 
@@ -161,7 +190,7 @@ class MusicBrainzWikimediaFetcher @Inject constructor() : ArtistImageFetcher {
         }
     }
 
-    private suspend fun fetchWikidataImageFilename(wikidataId: String): MbLookupResult {
+    private fun fetchWikidataImageFilename(wikidataId: String): MbLookupResult {
         val safeId = wikidataId.trim().uppercase()
         if (!Regex("""^Q\d+$""").matches(safeId)) {
             return MbLookupResult.NotFound("invalid_wikidata_id")
@@ -170,6 +199,20 @@ class MusicBrainzWikimediaFetcher @Inject constructor() : ArtistImageFetcher {
         return when (val response = executeGet(url)) {
             is HttpOutcome.Ok -> parseWikidataP18(response.body)
             is HttpOutcome.NotFound -> MbLookupResult.NotFound("wikidata_not_found")
+            is HttpOutcome.RateLimited -> MbLookupResult.RateLimited(response.retryAfterMs)
+            is HttpOutcome.Error -> MbLookupResult.Error(response.message, response.httpCode)
+        }
+    }
+
+    private fun searchWikidataMusicArtist(
+        canonicalName: String,
+        normalizedTarget: String
+    ): MbLookupResult {
+        val encoded = URLEncoder.encode(canonicalName, Charsets.UTF_8.name())
+        val url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=$encoded&language=en&format=json&limit=5"
+        return when (val response = executeGet(url)) {
+            is HttpOutcome.Ok -> parseBestWikidataArtistId(response.body, normalizedTarget)
+            is HttpOutcome.NotFound -> MbLookupResult.NotFound("wd_not_found")
             is HttpOutcome.RateLimited -> MbLookupResult.RateLimited(response.retryAfterMs)
             is HttpOutcome.Error -> MbLookupResult.Error(response.message, response.httpCode)
         }
@@ -350,9 +393,47 @@ class MusicBrainzWikimediaFetcher @Inject constructor() : ArtistImageFetcher {
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
         private const val MUSICBRAINZ_MIN_INTERVAL_MS = 1_100L
-        private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024 // 2 MB cap per artist portrait
+        private const val MAX_IMAGE_BYTES = 3 * 1024 * 1024 // 3 MB cap per artist portrait
         private const val DEFAULT_RATE_LIMIT_BACKOFF_MS = 15 * 60_000L
         private const val MAX_RETRY_AFTER_MS = 24 * 60 * 60_000L
+
+        private val MUSIC_ROLE_REGEX = Regex(
+            """\b(singer|composer|musician|music|band|rapper|songwriter|producer|vocalist|guitarist|drummer|violinist|pianist|playback|lyricist|dj|orchestra|rock|pop|hip[- ]hop|duo|trio|quartet|choir|rap)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        /**
+         * Conservative Wikidata fallback matcher:
+         * - Exact normalized label match only.
+         * - Description must explicitly indicate a music/performer identity.
+         * - Rejects ambiguous cases with multiple matching music entities.
+         */
+        internal fun parseBestWikidataArtistId(json: String, normalizedTarget: String): MbLookupResult {
+            return try {
+                val results = JSONObject(json).optJSONArray("search")
+                    ?: return MbLookupResult.NotFound("wd_no_candidates")
+                val matches = mutableListOf<String>()
+
+                for (i in 0 until results.length()) {
+                    val obj = results.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    if (!Regex("""^Q\d+$""").matches(id)) continue
+                    val labelKey = ArtistNormalizer.toNormalizedKey(obj.optString("label"))
+                    val description = obj.optString("description")
+                    if (labelKey == normalizedTarget && MUSIC_ROLE_REGEX.containsMatchIn(description)) {
+                        matches.add(id)
+                    }
+                }
+
+                when {
+                    matches.isEmpty() -> MbLookupResult.NotFound("wd_no_confident_match")
+                    matches.size == 1 -> MbLookupResult.FoundId(matches[0])
+                    else -> MbLookupResult.NotFound("ambiguous_artist")
+                }
+            } catch (e: Exception) {
+                MbLookupResult.Error("Invalid Wikidata search JSON", null)
+            }
+        }
 
         /**
          * Conservative MusicBrainz candidate selection:
