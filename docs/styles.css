@@ -153,12 +153,10 @@ html {
 }
 
 body {
-  position: relative;
   margin: 0;
   background-color: var(--bg);
   color: var(--ink);
   min-height: 100svh;
-  overflow-x: clip;
   transition: background-color var(--dur-theme) var(--ease-out), color var(--dur-theme) var(--ease-out);
 }
 
@@ -623,6 +621,7 @@ button {
   border: 1px solid var(--frame-border);
   background-color: var(--surface);
   box-shadow: 0 24px 56px -30px var(--frame-shadow);
+  touch-action: pan-y;
 }
 
 .device-frame img {
@@ -725,10 +724,12 @@ button {
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   padding-block-end: var(--space-2);
   border-block-end: 1px solid var(--rule);
   scrollbar-width: none;
-  scroll-snap-type: inline proximity;
 }
 
 .screen-tablist::-webkit-scrollbar {
@@ -750,7 +751,6 @@ button {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  scroll-snap-align: start;
   touch-action: manipulation;
   transition: color var(--dur-micro) var(--ease-out);
 }
@@ -930,12 +930,14 @@ button {
   min-width: 0;
   opacity: 0;
   transform: translateY(8px);
+  pointer-events: none;
   transition: opacity var(--dur-swap) var(--ease-out), transform var(--dur-swap) var(--ease-out);
 }
 
 .screen-panel.is-active {
   opacity: 1;
   transform: translateY(0);
+  pointer-events: auto;
 }
 
 .noscript-note {
@@ -1207,7 +1209,7 @@ button {
 
   .screen-tablist {
     flex-direction: column;
-    overflow-x: visible;
+    overflow: visible;
     border-block-end: 0;
     padding-block-end: 0;
     border-inline-start: 1px solid var(--rule);

@@ -215,7 +215,15 @@
     if (focusTab) tabs[index].focus();
 
     if (!desktopQuery.matches) {
-      tabs[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // Scroll only the horizontal tab strip so vertical page momentum is never interrupted
+      const tab = tabs[index];
+      const left = tab.offsetLeft;
+      const right = left + tab.offsetWidth;
+      if (left < tablist.scrollLeft) {
+        tablist.scrollLeft = left;
+      } else if (right > tablist.scrollLeft + tablist.clientWidth) {
+        tablist.scrollLeft = right - tablist.clientWidth;
+      }
     }
   }
 
