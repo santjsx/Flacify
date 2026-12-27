@@ -364,15 +364,16 @@ fun FlacifyAuraBackdrop(
 @Composable
 fun rememberSmoothPlaybackProgress(
     targetFraction: Float,
-    resetKey: Any
+    resetKey: Any,
+    snapImmediately: Boolean = false
 ): Float {
     val clamped = targetFraction.coerceIn(0f, 1f)
     val animatable = remember(resetKey) { Animatable(clamped) }
 
-    LaunchedEffect(resetKey, clamped) {
+    LaunchedEffect(resetKey, clamped, snapImmediately) {
         val delta = clamped - animatable.value
         when {
-            delta < -0.02f || abs(delta) > 0.12f -> animatable.snapTo(clamped)
+            snapImmediately || delta < -0.02f || abs(delta) > 0.12f -> animatable.snapTo(clamped)
             abs(delta) > 0.0005f -> animatable.animateTo(
                 targetValue = clamped,
                 animationSpec = tween(durationMillis = 260, easing = LinearEasing)

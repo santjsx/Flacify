@@ -92,6 +92,10 @@ class LibraryViewModel @Inject constructor(
     val playlistCount = playlists.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val favoriteCount: StateFlow<Int> = songRepository.getFavoriteSongs()
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val _selectedAlbum = MutableStateFlow<Album?>(null)
     val selectedAlbum: StateFlow<Album?> = _selectedAlbum.asStateFlow()
 

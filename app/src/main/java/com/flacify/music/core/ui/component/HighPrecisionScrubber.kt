@@ -2,25 +2,19 @@ package com.flacify.music.core.ui.component
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,13 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -43,16 +36,16 @@ import androidx.compose.ui.unit.dp
 import com.flacify.music.core.designsystem.theme.FlacifyAura
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.designsystem.theme.rememberSmoothPlaybackProgress
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /**
- * Audiophile High-Precision Aura Scrubber.
+ * Minimal, flash-free Aura Scrubber.
  *
- * Features:
- * - Smooth 60–120 FPS linear glide between playback updates (instant snap on seek/track change)
- * - Rounded cobalt -> azure -> ice-cyan gradient fill (3dp resting -> 6dp dragging)
- * - Crisp playhead bead that expands with a subtle translucent halo while scrubbing
- * - Full 48dp invisible touch target + clamped thumb bounds + TalkBack semantics
+ * - Pins the displayed fraction to the exact user seek target until ExoPlayer
+ *   catches up, eliminating post-release snapback and flashes.
+ * - Critically damped, non-bouncy sizing (2.5dp -> 4dp track, 6dp -> 10dp bead).
+ * - Full 48dp invisible touch target + clamped thumb bounds + TalkBack semantics.
  */
 @Composable
 fun HighPrecisionScrubber(
@@ -68,51 +61,58 @@ fun HighPrecisionScrubber(
     val isDark = FlacifyTheme.colors.isDark
     val barBrush = FlacifyAura.barBrush(isDark)
     val headColor = FlacifyAura.headColor(isDark)
-    val haloColor = FlacifyAura.haloColor(isDark)
 
-    var isDragging by remember { mutableStateOf(false) }
-    var dragProgressFraction by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember(trackKey) { mutableStateOf(false) }
+    var dragProgressFraction by remember(trackKey) { mutableFloatStateOf(0f) }
+    var pendingSeekFraction by remember(trackKey) { mutableStateOf<Float?>(null) }
     var trackWidthPx by remember { mutableFloatStateOf(1f) }
 
     val rawFraction = if (durationMs > 0L) {
         (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
+    // Clear the pinned target once player position catches up (or after safety timeout)
+    LaunchedEffect(pendingSeekFraction, rawFraction) {
+        val target = pendingSeekFraction ?: return@LaunchedEffect
+        if (abs(rawFraction - target) <= 0.015f) {
+            pendingSeekFraction = null
+        } else {
+            delay(900L)
+            pendingSeekFraction = null
+        }
+    }
+
+    val isManualOverride = isDragging || pendingSeekFraction != null
+    val overrideFraction = if (isDragging) dragProgressFraction else (pendingSeekFraction ?: rawFraction)
+
+    // Keep the underlying interpolator locked to the manual position so release never flashes back
     val smoothFraction = rememberSmoothPlaybackProgress(
-        targetFraction = rawFraction,
-        resetKey = trackKey
+        targetFraction = if (isManualOverride) overrideFraction else rawFraction,
+        resetKey = trackKey,
+        snapImmediately = isManualOverride
     )
-    val activeFraction = if (isDragging) dragProgressFraction else smoothFraction
+    val activeFraction = if (isManualOverride) overrideFraction else smoothFraction
 
     val scrubberHeight by animateDpAsState(
-        targetValue = if (isDragging) 6.dp else 3.dp,
+        targetValue = if (isDragging) 4.dp else 2.5.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            stiffness = Spring.StiffnessMedium
         ),
         label = "scrubberHeight"
     )
 
     val beadSize by animateDpAsState(
-        targetValue = if (isDragging) 12.dp else 6.dp,
+        targetValue = if (isDragging) 10.dp else 6.dp,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "scrubberBeadSize"
     )
 
-    val haloAlpha by animateFloatAsState(
-        targetValue = if (isDragging) 0.28f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "scrubberHaloAlpha"
-    )
-
-    val displayedElapsedMs = if (isDragging) {
-        (dragProgressFraction * durationMs).toLong()
+    val displayedElapsedMs = if (isManualOverride && durationMs > 0L) {
+        (overrideFraction * durationMs).toLong()
     } else {
         currentPositionMs
     }
@@ -143,6 +143,7 @@ fun HighPrecisionScrubber(
                                 if (!isSlopPassed && dx > viewConfiguration.touchSlop) {
                                     isSlopPassed = true
                                     isDragging = true
+                                    pendingSeekFraction = null
                                     dragProgressFraction = (change.position.x / trackWidthPx).coerceIn(0f, 1f)
                                 }
 
@@ -152,15 +153,16 @@ fun HighPrecisionScrubber(
                                 }
                             } else {
                                 if (isSlopPassed) {
+                                    val finalFraction = dragProgressFraction.coerceIn(0f, 1f)
+                                    pendingSeekFraction = finalFraction
                                     isDragging = false
                                     change.consume()
-                                    val seekTarget = (dragProgressFraction * durationMs).toLong()
-                                    onSeek(seekTarget)
+                                    onSeek((finalFraction * durationMs).toLong())
                                 } else {
                                     change.consume()
                                     val tapFraction = (downX / trackWidthPx).coerceIn(0f, 1f)
-                                    val seekTarget = (tapFraction * durationMs).toLong()
-                                    onSeek(seekTarget)
+                                    pendingSeekFraction = tapFraction
+                                    onSeek((tapFraction * durationMs).toLong())
                                 }
                                 break
                             }
@@ -169,60 +171,49 @@ fun HighPrecisionScrubber(
                 },
             contentAlignment = Alignment.CenterStart
         ) {
-        // Single GPU Canvas draw layer inside a fixed 24.dp visual slot (zero measure/layout per frame)
-        androidx.compose.foundation.Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp)
-        ) {
-            val centerY = size.height / 2f
-            val totalWidthPx = size.width
-            val trackHeightPx = scrubberHeight.toPx()
-            val trackTop = centerY - trackHeightPx / 2f
-            val corner = androidx.compose.ui.geometry.CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
+            // Single GPU Canvas draw layer inside a fixed 24.dp visual slot (CLS = 0, zero flash)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+            ) {
+                val centerY = size.height / 2f
+                val totalWidthPx = size.width
+                val trackHeightPx = scrubberHeight.toPx()
+                val trackTop = centerY - trackHeightPx / 2f
+                val corner = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
 
-            // Track background
-            drawRoundRect(
-                color = trackColor.copy(alpha = if (isDark) 0.85f else 0.75f),
-                topLeft = androidx.compose.ui.geometry.Offset(0f, trackTop),
-                size = androidx.compose.ui.geometry.Size(totalWidthPx, trackHeightPx),
-                cornerRadius = corner
-            )
-
-            // Smooth gradient progress fill
-            val fillWidth = (totalWidthPx * activeFraction.coerceIn(0f, 1f)).coerceAtLeast(0f)
-            if (fillWidth > 0.5f) {
                 drawRoundRect(
-                    brush = barBrush,
-                    topLeft = androidx.compose.ui.geometry.Offset(0f, trackTop),
-                    size = androidx.compose.ui.geometry.Size(fillWidth, trackHeightPx),
+                    color = trackColor.copy(alpha = if (isDark) 0.85f else 0.75f),
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(totalWidthPx, trackHeightPx),
                     cornerRadius = corner
                 )
-            }
 
-            val beadRadiusPx = beadSize.toPx() / 2f
-            val minCenter = beadRadiusPx
-            val maxCenter = (totalWidthPx - beadRadiusPx).coerceAtLeast(minCenter)
-            val thumbCenterX = (totalWidthPx * activeFraction.coerceIn(0f, 1f)).coerceIn(minCenter, maxCenter)
+                val clampedFraction = activeFraction.coerceIn(0f, 1f)
+                val fillWidth = (totalWidthPx * clampedFraction).coerceAtLeast(0f)
+                if (fillWidth > 0.5f) {
+                    drawRoundRect(
+                        brush = barBrush,
+                        topLeft = Offset(0f, trackTop),
+                        size = Size(fillWidth, trackHeightPx),
+                        cornerRadius = corner
+                    )
+                }
 
-            // Soft translucent halo ring when scrubbing
-            if (haloAlpha > 0.01f) {
-                drawCircle(
-                    color = haloColor.copy(alpha = haloAlpha),
-                    radius = 12.dp.toPx(),
-                    center = androidx.compose.ui.geometry.Offset(thumbCenterX, centerY)
-                )
-            }
+                val beadRadiusPx = beadSize.toPx() / 2f
+                val minCenter = beadRadiusPx
+                val maxCenter = (totalWidthPx - beadRadiusPx).coerceAtLeast(minCenter)
+                val thumbCenterX = (totalWidthPx * clampedFraction).coerceIn(minCenter, maxCenter)
 
-            // Crisp playhead bead
-            if (activeFraction > 0.001f || isDragging) {
-                drawCircle(
-                    color = headColor,
-                    radius = beadRadiusPx,
-                    center = androidx.compose.ui.geometry.Offset(thumbCenterX, centerY)
-                )
+                if (clampedFraction > 0.001f || isDragging) {
+                    drawCircle(
+                        color = headColor,
+                        radius = beadRadiusPx,
+                        center = Offset(thumbCenterX, centerY)
+                    )
+                }
             }
-        }
         }
 
         Row(

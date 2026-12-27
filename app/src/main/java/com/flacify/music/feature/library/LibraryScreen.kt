@@ -50,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +95,8 @@ fun LibraryScreen(
     onScanLibrary: () -> Unit,
     isScanning: Boolean,
     onNavigateToSearch: () -> Unit = {},
+    onFavoritesClick: () -> Unit = {},
+    onPlaylistsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
@@ -103,6 +107,7 @@ fun LibraryScreen(
     val artistCount by viewModel.artistCount.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val playlistCount by viewModel.playlistCount.collectAsStateWithLifecycle()
+    val favoriteCount by viewModel.favoriteCount.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val selectedPlaylist by viewModel.selectedPlaylist.collectAsStateWithLifecycle()
@@ -314,6 +319,19 @@ fun LibraryScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            thickness = 0.5.dp,
+            color = colors.divider
+        )
+
+        // Two-column hairline index strip for Favorites & Playlists (fixed 48dp height, CLS = 0)
+        CollectionsIndexStrip(
+            favoriteCount = favoriteCount,
+            playlistCount = playlistCount,
+            onFavoritesClick = onFavoritesClick,
+            onPlaylistsClick = onPlaylistsClick
+        )
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 24.dp),
             thickness = 0.5.dp,
@@ -1397,5 +1415,95 @@ private fun ArtistDetailScreen(
         }
     }
 }
+
+/**
+ * Swiss two-column hairline index strip pinned beneath Library tabs.
+ * Fixed 48dp height (CLS = 0) with live counts and direct entry to
+ * full-canvas Favorites and Playlists screens.
+ */
+@Composable
+private fun CollectionsIndexStrip(
+    favoriteCount: Int,
+    playlistCount: Int,
+    onFavoritesClick: () -> Unit,
+    onPlaylistsClick: () -> Unit
+) {
+    val colors = FlacifyTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CollectionsIndexCell(
+            label = "Favorites",
+            count = favoriteCount,
+            onClick = onFavoritesClick,
+            contentPadding = PaddingValues(end = 16.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        )
+        Box(
+            modifier = Modifier
+                .width(0.5.dp)
+                .fillMaxHeight()
+                .background(colors.divider)
+        )
+        CollectionsIndexCell(
+            label = "Playlists",
+            count = playlistCount,
+            onClick = onPlaylistsClick,
+            contentPadding = PaddingValues(start = 16.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        )
+    }
+}
+
+@Composable
+private fun CollectionsIndexCell(
+    label: String,
+    count: Int,
+    onClick: () -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier
+) {
+    val colors = FlacifyTheme.colors
+    Row(
+        modifier = modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(contentPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = FlacifyTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            ),
+            color = colors.primaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "$count ↗",
+            style = FlacifyTheme.typography.playbackTimestamp.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            ),
+            color = colors.tertiaryText,
+            maxLines = 1
+        )
+    }
+}
+
 
 

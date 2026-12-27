@@ -87,6 +87,7 @@ class LibraryViewModelTest {
         coEvery { songRepository.getAllArtists() } returns flowOf(listOf(sampleArtist))
         coEvery { songRepository.getSongsByAlbum(10L) } returns flowOf(listOf(sampleSong))
         coEvery { songRepository.getSongsByArtist(20L) } returns flowOf(listOf(sampleSong))
+        coEvery { songRepository.getFavoriteSongs() } returns flowOf(listOf(sampleSong.copy(isFavorite = true)))
         coEvery { playlistRepository.getAllPlaylists() } returns flowOf(listOf(samplePlaylist))
         coEvery { playlistRepository.getSongsForPlaylist(1L) } returns flowOf(listOf(sampleSong))
         coEvery { playbackRepository.currentSong } returns MutableStateFlow(null)
@@ -181,6 +182,16 @@ class LibraryViewModelTest {
         viewModel.playSong(tappedSong, queue)
 
         coVerify(exactly = 1) { playbackRepository.playQueue(queue, 120) }
+    }
+
+    @Test
+    fun favoriteCount_reflectsRepositoryFavorites() = runTest(testDispatcher) {
+        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.favoriteCount.collect() }
+
+        advanceUntilIdle()
+        assertEquals(1, viewModel.favoriteCount.value)
+        job.cancel()
     }
 
     @Test

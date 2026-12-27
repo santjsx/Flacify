@@ -194,13 +194,27 @@ class PlaybackRepositoryImpl @Inject constructor(
             while (isActive) {
                 mediaController?.let { controller ->
                     if (controller.isPlaying) {
-                        _currentPositionMs.value = controller.currentPosition.coerceAtLeast(0L)
+                        val pos = controller.currentPosition.coerceAtLeast(0L)
+                        val target = pendingSeekPositionMs
+                        val stillSettling = target != null &&
+                            System.nanoTime() < pendingSeekUntilNanos &&
+                            kotlin.math.abs(pos - target) > 750L
+                        if (!stillSettling) {
+                            if (target != null) pendingSeekPositionMs = null
+                            _currentPositionMs.value = pos
+                        }
                     }
                 }
                 delay(250) // 4 updates/sec for smooth non-janky scrubber updates
             }
         }
     }
+
+    @Volatile
+    private var pendingSeekPositionMs: Long? = null
+
+    @Volatile
+    private var pendingSeekUntilNanos: Long = 0L
 
     private fun stopPositionTracking() {
         positionTrackerJob?.cancel()
@@ -220,6 +234,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         _queue.value = songs
         val targetSong = songs.getOrNull(startIndex)
         if (targetSong != null) {
+            pendingSeekPositionMs = null
             _currentSong.value = targetSong
             _durationMs.value = targetSong.durationMs
             _currentPositionMs.value = 0L
@@ -241,8 +256,11 @@ class PlaybackRepositoryImpl @Inject constructor(
     }
 
     override fun seekTo(positionMs: Long) {
-        _currentPositionMs.value = positionMs
-        mediaController?.seekTo(positionMs)
+        val clamped = positionMs.coerceAtLeast(0L)
+        pendingSeekPositionMs = clamped
+        pendingSeekUntilNanos = System.nanoTime() + 600_000_000L
+        _currentPositionMs.value = clamped
+        mediaController?.seekTo(clamped)
     }
 
     override fun skipToNext() {
@@ -251,6 +269,7 @@ class PlaybackRepositoryImpl @Inject constructor(
                 val nextIndex = controller.nextMediaItemIndex
                 val nextSong = _queue.value.getOrNull(nextIndex)
                 if (nextSong != null) {
+                    pendingSeekPositionMs = null
                     _currentSong.value = nextSong
                     _durationMs.value = nextSong.durationMs
                     _currentPositionMs.value = 0L
@@ -269,6 +288,7 @@ class PlaybackRepositoryImpl @Inject constructor(
                 val prevIndex = controller.previousMediaItemIndex
                 val prevSong = _queue.value.getOrNull(prevIndex)
                 if (prevSong != null) {
+                    pendingSeekPositionMs = null
                     _currentSong.value = prevSong
                     _durationMs.value = prevSong.durationMs
                     _currentPositionMs.value = 0L

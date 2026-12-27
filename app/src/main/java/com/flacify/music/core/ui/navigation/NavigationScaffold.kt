@@ -202,7 +202,9 @@ fun NavigationScaffold(
                             viewModel = libraryViewModel,
                             onScanLibrary = homeViewModel::scanLibrary,
                             isScanning = isScanning,
-                            onNavigateToSearch = { navigateTo(NavigationDestination.SEARCH) }
+                            onNavigateToSearch = { navigateTo(NavigationDestination.SEARCH) },
+                            onFavoritesClick = { isFavoritesOpen = true },
+                            onPlaylistsClick = { isPlaylistsOpen = true }
                         )
                         NavigationDestination.SEARCH -> SearchScreen(
                             viewModel = searchViewModel
@@ -210,11 +212,10 @@ fun NavigationScaffold(
                         NavigationDestination.MORE -> MoreScreen(
                             viewModel = moreViewModel,
                             isScanning = isScanning,
+                            scanStatus = scanStatus,
                             onRescanClick = { homeViewModel.scanLibrary() },
                             onEqualizerClick = { isMoreEqualizerOpen = true },
                             onSleepTimerClick = { isMoreSleepTimerOpen = true },
-                            onFavoritesClick = { isFavoritesOpen = true },
-                            onPlaylistsClick = { isPlaylistsOpen = true },
                             hasActiveTrack = (currentSong != null)
                         )
                     }

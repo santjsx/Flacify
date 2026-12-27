@@ -1,6 +1,9 @@
 package com.flacify.music.feature.more
 
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,16 +28,20 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,29 +54,31 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flacify.music.BuildConfig
 import com.flacify.music.core.data.repository.ThemeMode
+import com.flacify.music.core.data.scanner.ScanStatus
 import com.flacify.music.core.designsystem.theme.AuraTheme
 import com.flacify.music.core.designsystem.theme.FlacifyAura
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
+import com.flacify.music.core.designsystem.theme.LocalReducedMotion
 import com.flacify.music.core.ui.component.FlacifyAuraPanel
 import com.flacify.music.core.ui.component.FlacifyGlassDialog
 import com.flacify.music.core.ui.component.rememberFloatingDockBottomClearance
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Pure Swiss typographic Settings screen:
- * zero icons, zero explanatory subtitles, zero section noise.
- * One word left, one quiet value or swatch right.
+ * numbered editorial chapters (01–03) matching FlacifyAuraPanel's exhibition rhythm.
+ * Zero icons, zero explanatory subtitles, one word left and one quiet value right.
  */
 @Composable
 fun MoreScreen(
     viewModel: MoreViewModel,
     onRescanClick: () -> Unit,
     isScanning: Boolean,
+    scanStatus: ScanStatus = ScanStatus.Idle,
     onEqualizerClick: () -> Unit = {},
     onSleepTimerClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
-    onPlaylistsClick: () -> Unit = {},
     hasActiveTrack: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -111,12 +120,12 @@ fun MoreScreen(
                     brush = auraTextBrush
                 )
             )
-            Spacer(modifier = Modifier.height(32.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+            Spacer(modifier = Modifier.height(28.dp))
         }
 
-        // Core controls
+        // 01 / APPEARANCE
         item {
+            SettingSectionHeader(label = "01 / APPEARANCE")
             MinimalSettingRow(
                 label = "Theme",
                 value = when (themeMode) {
@@ -130,16 +139,29 @@ fun MoreScreen(
                 auraTheme = auraTheme,
                 onClick = { showPalettePanel = true }
             )
-            MinimalSettingRow(
-                label = if (isScanning) "Scanning…" else "Rescan",
-                value = if (isScanning) "" else "↗",
-                enabled = !isScanning,
-                onClick = onRescanClick
-            )
+        }
+
+        // 02 / SOUND
+        item {
+            Spacer(modifier = Modifier.height(28.dp))
+            SettingSectionHeader(label = "02 / SOUND")
+            MinimalSettingRow(label = "Equalizer", value = "↗", onClick = onEqualizerClick)
+            MinimalSettingRow(label = "Sleep timer", value = "↗", onClick = onSleepTimerClick)
+        }
+
+        // 03 / STORAGE
+        item {
+            Spacer(modifier = Modifier.height(28.dp))
+            SettingSectionHeader(label = "03 / STORAGE")
             MinimalSettingRow(
                 label = "Library",
                 value = "$songCount songs",
                 onClick = { showStorageDialog = true }
+            )
+            RescanSettingRow(
+                isScanning = isScanning,
+                scanStatus = scanStatus,
+                onClick = onRescanClick
             )
             MinimalSettingRow(
                 label = if (clearingArtwork) "Clearing…" else "Clear cache",
@@ -164,20 +186,10 @@ fun MoreScreen(
             )
         }
 
-        // Quiet generous gap separating tools from system settings
         item {
             Spacer(modifier = Modifier.height(36.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-            MinimalSettingRow(label = "Favorites", value = "↗", onClick = onFavoritesClick)
-            MinimalSettingRow(label = "Playlists", value = "↗", onClick = onPlaylistsClick)
-            MinimalSettingRow(label = "Equalizer", value = "↗", onClick = onEqualizerClick)
-            MinimalSettingRow(label = "Sleep timer", value = "↗", onClick = onSleepTimerClick)
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(40.dp))
             Text(
-                text = "flacify ${BuildConfig.VERSION_NAME}",
+                text = "flacify ${BuildConfig.VERSION_NAME}  ·  offline",
                 style = FlacifyTheme.typography.playbackTimestamp,
                 color = colors.tertiaryText
             )
@@ -548,6 +560,173 @@ private fun PalettePickerPanel(
                 }
             }
         }
+    }
+}
+
+private val RescanEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+/**
+ * Minimal hairline rescan row: the bottom divider itself sweeps with a calm
+ * aura pulse for at least one full cycle (even when 0 new tracks are found),
+ * then settles quietly with an inline result label. Zero spinners, CLS = 0.
+ */
+@Composable
+private fun RescanSettingRow(
+    isScanning: Boolean,
+    scanStatus: ScanStatus,
+    onClick: () -> Unit
+) {
+    val colors = FlacifyTheme.colors
+    val reducedMotion = LocalReducedMotion.current
+    val haloColor = FlacifyAura.haloColor(colors.isDark)
+    val headColor = FlacifyAura.headColor(colors.isDark)
+
+    val latestIsScanning by rememberUpdatedState(isScanning)
+    val latestScanStatus by rememberUpdatedState(scanStatus)
+
+    var pulseTrigger by remember { mutableIntStateOf(0) }
+    var isAnimating by remember { mutableStateOf(false) }
+    var statusLabel by remember { mutableStateOf<String?>(null) }
+    val sweepProgress = remember { Animatable(0f) }
+    val sweepAlpha = remember { Animatable(0f) }
+
+    // Trigger pulse if scan started externally (e.g., from Library screen)
+    LaunchedEffect(isScanning) {
+        if (isScanning && !isAnimating) pulseTrigger++
+    }
+
+    // Keyed only on pulseTrigger so isScanning flipping false mid-sweep never cancels the animation
+    LaunchedEffect(pulseTrigger) {
+        if (pulseTrigger == 0) return@LaunchedEffect
+        isAnimating = true
+        statusLabel = null
+        sweepAlpha.snapTo(1f)
+
+        // Guarantee at least one serene 1050ms sweep even if storage scan finishes instantaneously
+        if (reducedMotion) {
+            sweepProgress.snapTo(0.5f)
+            sweepAlpha.animateTo(0.45f, tween(450, easing = RescanEase))
+            sweepAlpha.animateTo(1f, tween(450, easing = RescanEase))
+        } else {
+            do {
+                sweepProgress.snapTo(0f)
+                sweepProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1050, easing = RescanEase)
+                )
+            } while (latestIsScanning)
+        }
+
+        statusLabel = when (val result = latestScanStatus) {
+            is ScanStatus.Completed -> if (result.addedCount > 0) "+${result.addedCount} added" else "Up to date"
+            is ScanStatus.Error -> "Failed"
+            else -> "Up to date"
+        }
+
+        sweepAlpha.animateTo(0f, tween(durationMillis = 260, easing = RescanEase))
+        isAnimating = false
+
+        delay(1800L)
+        if (!latestIsScanning && !isAnimating) statusLabel = null
+    }
+
+    val busy = isScanning || isAnimating
+    val trailingText = when {
+        busy -> "Scanning"
+        statusLabel != null -> statusLabel.orEmpty()
+        else -> "↗"
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !busy) {
+                    pulseTrigger++
+                    onClick()
+                }
+                .padding(vertical = 20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Rescan",
+                style = FlacifyTheme.typography.bodyLarge.copy(
+                    fontSize = 18.sp,
+                    letterSpacing = (-0.3).sp,
+                    fontWeight = FontWeight.Normal
+                ),
+                color = colors.primaryText
+            )
+            Text(
+                text = trailingText,
+                style = FlacifyTheme.typography.bodyMedium,
+                color = if (busy || statusLabel != null) colors.secondaryText else colors.tertiaryText,
+                maxLines = 1
+            )
+        }
+
+        // Fixed 1.5dp slot (CLS = 0): quiet hairline + luminous traveling pulse
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val alpha = sweepAlpha.value
+                if (alpha <= 0.01f) return@Canvas
+                val w = size.width
+                val h = size.height
+                if (reducedMotion) {
+                    drawRect(
+                        color = headColor.copy(alpha = alpha * 0.85f),
+                        topLeft = Offset.Zero,
+                        size = Size(w, h)
+                    )
+                } else {
+                    val segWidth = w * 0.34f
+                    val startX = (w + segWidth) * sweepProgress.value - segWidth
+                    val endX = startX + segWidth
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0.0f to Color.Transparent,
+                            0.5f to headColor.copy(alpha = alpha),
+                            0.85f to haloColor.copy(alpha = alpha * 0.7f),
+                            1.0f to Color.Transparent,
+                            startX = startX,
+                            endX = endX
+                        ),
+                        topLeft = Offset(startX.coerceAtLeast(0f), 0f),
+                        size = Size(
+                            width = (endX.coerceAtMost(w) - startX.coerceAtLeast(0f)).coerceAtLeast(0f),
+                            height = h
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingSectionHeader(label: String) {
+    val colors = FlacifyTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = FlacifyTheme.typography.playbackTimestamp.copy(
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            color = colors.tertiaryText,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
     }
 }
 
