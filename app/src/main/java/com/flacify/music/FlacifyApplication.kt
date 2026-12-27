@@ -6,10 +6,30 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
+import com.flacify.music.core.data.artist.ArtistIndexManager
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltAndroidApp
 class FlacifyApplication : Application(), ImageLoaderFactory {
+
+    @Inject
+    lateinit var artistIndexManager: ArtistIndexManager
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        // Run resumable, batched artist index backfill off the main thread
+        // without blocking app startup or audio playback.
+        appScope.launch {
+            runCatching { artistIndexManager.ensureIndexUpToDate() }
+        }
+    }
 
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
@@ -28,7 +48,7 @@ class FlacifyApplication : Application(), ImageLoaderFactory {
             .respectCacheHeaders(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .crossfade(200)
+            .crossfade(160)
             .build()
     }
 }

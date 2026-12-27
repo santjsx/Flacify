@@ -1,5 +1,6 @@
 package com.flacify.music
 
+import com.flacify.music.core.data.artist.artwork.ArtistArtworkManager
 import com.flacify.music.core.data.repository.PlaybackRepository
 import com.flacify.music.core.data.repository.PlaylistRepository
 import com.flacify.music.core.data.repository.SongRepository
@@ -7,6 +8,7 @@ import com.flacify.music.core.data.repository.UserPreferencesRepository
 import com.flacify.music.core.model.Album
 import com.flacify.music.core.model.AlbumSortOption
 import com.flacify.music.core.model.Artist
+import com.flacify.music.core.model.ArtistDetailSortOption
 import com.flacify.music.core.model.Playlist
 import com.flacify.music.core.model.Song
 import com.flacify.music.core.model.SortOption
@@ -41,6 +43,7 @@ class LibraryViewModelTest {
     private val playbackRepository: PlaybackRepository = mockk(relaxed = true)
     private val playlistRepository: PlaylistRepository = mockk(relaxed = true)
     private val userPreferencesRepository: UserPreferencesRepository = mockk(relaxed = true)
+    private val artistArtworkManager: ArtistArtworkManager = mockk(relaxed = true)
 
     private val samplePlaylist = Playlist(
         id = 1L,
@@ -93,7 +96,18 @@ class LibraryViewModelTest {
         coEvery { playbackRepository.currentSong } returns MutableStateFlow(null)
         coEvery { playbackRepository.isPlaying } returns MutableStateFlow(false)
         coEvery { userPreferencesRepository.albumSortOption } returns MutableStateFlow(AlbumSortOption.TITLE_ASC)
+        coEvery { userPreferencesRepository.artistDetailSortOption } returns MutableStateFlow(ArtistDetailSortOption.TITLE)
+        coEvery { userPreferencesRepository.downloadArtistImagesEnabled } returns MutableStateFlow(false)
+        coEvery { songRepository.observeArtistById(any()) } returns flowOf(null)
     }
+
+    private fun createViewModel() = LibraryViewModel(
+        songRepository,
+        playbackRepository,
+        playlistRepository,
+        userPreferencesRepository,
+        artistArtworkManager
+    )
 
     @After
     fun tearDown() {
@@ -102,7 +116,7 @@ class LibraryViewModelTest {
 
     @Test
     fun tabSelection_updatesSelectedTab() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         assertEquals(LibraryTab.SONGS, viewModel.selectedTab.value)
 
         viewModel.selectTab(LibraryTab.PLAYLISTS)
@@ -117,7 +131,7 @@ class LibraryViewModelTest {
 
     @Test
     fun sortOption_updatesSortState() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         assertEquals(SortOption.TITLE_ASC, viewModel.sortOption.value)
 
         viewModel.selectSortOption(SortOption.DATE_ADDED)
@@ -126,7 +140,7 @@ class LibraryViewModelTest {
 
     @Test
     fun albumSortOption_delegatesToUserPreferences() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         viewModel.selectAlbumSortOption(AlbumSortOption.YEAR_DESC)
         advanceUntilIdle()
         coVerify { userPreferencesRepository.setAlbumSortOption(AlbumSortOption.YEAR_DESC) }
@@ -134,7 +148,7 @@ class LibraryViewModelTest {
 
     @Test
     fun albumSelection_loadsAlbumSongs() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.selectedAlbumSongs.collect()
         }
@@ -150,7 +164,7 @@ class LibraryViewModelTest {
 
     @Test
     fun playlistSelection_loadsPlaylistSongs() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.selectedPlaylistSongs.collect()
         }
@@ -166,7 +180,7 @@ class LibraryViewModelTest {
 
     @Test
     fun playQueue_delegatesToPlaybackRepository() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         val queue = listOf(sampleSong)
 
         viewModel.playQueue(queue, 0)
@@ -175,7 +189,7 @@ class LibraryViewModelTest {
 
     @Test
     fun tappingSongBeyondFirstHundredStartsAtItsPositionInTheLoadedQueue() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         val queue = (250L downTo 101L).map { sampleSong.copy(id = it, mediaUri = "content://media/$it") }
         val tappedSong = queue[120].copy(isFavorite = true)
 
@@ -186,7 +200,7 @@ class LibraryViewModelTest {
 
     @Test
     fun favoriteCount_reflectsRepositoryFavorites() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.favoriteCount.collect() }
 
         advanceUntilIdle()
@@ -196,7 +210,7 @@ class LibraryViewModelTest {
 
     @Test
     fun tappingSongDuringPageRefreshStillPlaysThatSong() = runTest(testDispatcher) {
-        val viewModel = LibraryViewModel(songRepository, playbackRepository, playlistRepository, userPreferencesRepository)
+        val viewModel = createViewModel()
         val refreshedQueue = listOf(sampleSong.copy(id = 202L))
 
         viewModel.playSong(sampleSong, refreshedQueue)

@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import com.flacify.music.core.data.artist.ArtistIndexManager
 import com.flacify.music.core.database.dao.SongDao
 import com.flacify.music.core.database.entity.SongEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,7 +27,8 @@ sealed interface ScanStatus {
 @Singleton
 class MediaStoreScanner @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val songDao: SongDao
+    private val songDao: SongDao,
+    private val artistIndexManager: ArtistIndexManager
 ) {
     private val _scanStatus = MutableStateFlow<ScanStatus>(ScanStatus.Idle)
     val scanStatus: Flow<ScanStatus> = _scanStatus.asStateFlow()
@@ -66,36 +68,45 @@ class MediaStoreScanner @Inject constructor(
             val discoveredIds = hashSetOf<Long>()
             val discoveredSongs = mutableListOf<SongEntity>()
 
-            context.contentResolver.query(
+            val cursor = context.contentResolver.query(
                 collection,
                 projection,
                 selection,
                 selectionArgs,
                 sortOrder
-            )?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                val artistIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST_ID)
-                val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-                val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-                val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-                val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
-                val yearCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
-                val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
-                val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
-                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+            )
 
-                val total = cursor.count
+            // Guard against null cursor (e.g., revoked permission / MediaStore unavailable / unmounted SD card)
+            if (cursor == null) {
+                val error = ScanStatus.Error("Storage unavailable — existing library preserved")
+                _scanStatus.value = error
+                return@withContext error
+            }
+
+            cursor.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                val artistIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST_ID)
+                val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                val durationCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val trackCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
+                val yearCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
+                val dateAddedCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+                val dateModifiedCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+                val mimeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+
+                val total = c.count
                 var processed = 0
 
-                while (cursor.moveToNext()) {
-                    val id = cursor.getLong(idCol)
+                while (c.moveToNext()) {
+                    val id = c.getLong(idCol)
                     discoveredIds.add(id)
 
                     val uri: Uri = ContentUris.withAppendedId(collection, id)
-                    val rawTrack = cursor.getInt(trackCol)
+                    val rawTrack = c.getInt(trackCol)
                     val trackNumber = if (rawTrack >= 1000) rawTrack % 1000 else rawTrack
                     val discNumber = if (rawTrack >= 1000) rawTrack / 1000 else 1
                     val existingMeta = existingMetadataMap[id]
@@ -103,19 +114,19 @@ class MediaStoreScanner @Inject constructor(
                     val song = SongEntity(
                         id = id,
                         mediaUri = uri.toString(),
-                        title = cursor.getString(titleCol) ?: "Unknown Title",
-                        artistId = cursor.getLong(artistIdCol),
-                        artistName = cursor.getString(artistCol) ?: "Unknown Artist",
-                        albumId = cursor.getLong(albumIdCol),
-                        albumTitle = cursor.getString(albumCol) ?: "Unknown Album",
-                        durationMs = cursor.getLong(durationCol),
+                        title = c.getString(titleCol) ?: "Unknown Title",
+                        artistId = c.getLong(artistIdCol),
+                        artistName = c.getString(artistCol) ?: "",
+                        albumId = c.getLong(albumIdCol),
+                        albumTitle = c.getString(albumCol) ?: "Unknown Album",
+                        durationMs = c.getLong(durationCol),
                         trackNumber = trackNumber,
                         discNumber = discNumber,
-                        year = cursor.getInt(yearCol),
-                        dateAdded = cursor.getLong(dateAddedCol),
-                        dateModified = cursor.getLong(dateModifiedCol),
-                        fileSize = cursor.getLong(sizeCol),
-                        mimeType = cursor.getString(mimeCol) ?: "",
+                        year = c.getInt(yearCol),
+                        dateAdded = c.getLong(dateAddedCol),
+                        dateModified = c.getLong(dateModifiedCol),
+                        fileSize = c.getLong(sizeCol),
+                        mimeType = c.getString(mimeCol) ?: "",
                         playCount = existingMeta?.playCount ?: 0,
                         lastPlayedTimestamp = existingMeta?.lastPlayedTimestamp ?: 0L,
                         isFavorite = existingMeta?.isFavorite ?: false
@@ -134,18 +145,32 @@ class MediaStoreScanner @Inject constructor(
                 songDao.upsertSongs(batch)
             }
 
-            // Identify and prune deleted tracks
-            val removedIds = existingIds.filter { !discoveredIds.contains(it) }
+            // Incrementally resolve canonical artist relationships for added/updated tracks
+            if (discoveredSongs.isNotEmpty()) {
+                artistIndexManager.indexSongs(discoveredSongs)
+            }
+
+            // Identify and prune deleted tracks safely (skip mass wipe if MediaStore unexpectedly returned 0 while library had songs)
+            val removedIds = if (discoveredIds.isEmpty() && existingIds.isNotEmpty()) {
+                emptyList()
+            } else {
+                existingIds.filter { !discoveredIds.contains(it) }
+            }
             if (removedIds.isNotEmpty()) {
                 removedIds.chunked(500).forEach { batch ->
                     songDao.deleteSongsByIds(batch)
                 }
+                artistIndexManager.handleSongsDeleted(removedIds)
             }
 
             val addedCount = discoveredSongs.count { !existingIds.contains(it.id) }
             val completed = ScanStatus.Completed(addedCount = addedCount, deletedCount = removedIds.size)
             _scanStatus.value = completed
             completed
+        } catch (e: SecurityException) {
+            val error = ScanStatus.Error("Audio permission required — existing library preserved")
+            _scanStatus.value = error
+            error
         } catch (e: Exception) {
             val error = ScanStatus.Error(e.message ?: "Failed to scan media store")
             _scanStatus.value = error

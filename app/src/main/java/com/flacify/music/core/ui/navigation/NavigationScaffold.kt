@@ -247,15 +247,9 @@ fun NavigationScaffold(
                                     navigateTo(NavigationDestination.LIBRARY)
                                 }
                             },
-                            onGoToArtist = { artistId ->
-                                val artist = libraryViewModel.artists.value.find { it.id == artistId }
-                                if (artist != null) {
-                                    libraryViewModel.selectTab(LibraryTab.ARTISTS)
-                                    libraryViewModel.selectAlbum(null)
-                                    libraryViewModel.selectPlaylist(null)
-                                    libraryViewModel.selectArtist(artist)
-                                    navigateTo(NavigationDestination.LIBRARY)
-                                }
+                            onGoToArtist = { songId ->
+                                libraryViewModel.openArtistForSong(songId)
+                                navigateTo(NavigationDestination.LIBRARY)
                             }
                         )
                         NavigationDestination.LIBRARY -> LibraryScreen(
@@ -267,7 +261,11 @@ fun NavigationScaffold(
                             onPlaylistsClick = { isPlaylistsOpen = true }
                         )
                         NavigationDestination.SEARCH -> SearchScreen(
-                            viewModel = searchViewModel
+                            viewModel = searchViewModel,
+                            onArtistClick = { artist ->
+                                libraryViewModel.openArtistById(artist.id, fallback = artist)
+                                navigateTo(NavigationDestination.LIBRARY)
+                            }
                         )
                         NavigationDestination.MORE -> MoreScreen(
                             viewModel = moreViewModel,
@@ -352,14 +350,10 @@ fun NavigationScaffold(
                         isNowPlayingOpen = false
                     }
                 },
-                onGoToArtist = { artistId ->
-                    val artist = libraryViewModel.artists.value.find { it.id == artistId }
-                    if (artist != null) {
-                        libraryViewModel.selectTab(LibraryTab.ARTISTS)
-                        libraryViewModel.selectArtist(artist)
-                        navigateTo(NavigationDestination.LIBRARY)
-                        isNowPlayingOpen = false
-                    }
+                onGoToArtist = { songId ->
+                    libraryViewModel.openArtistForSong(songId)
+                    navigateTo(NavigationDestination.LIBRARY)
+                    isNowPlayingOpen = false
                 }
             )
         }

@@ -1,5 +1,7 @@
 package com.flacify.music.core.data.di
 
+import com.flacify.music.core.data.artist.artwork.ArtistImageFetcher
+import com.flacify.music.core.data.artist.artwork.MusicBrainzWikimediaFetcher
 import com.flacify.music.core.data.repository.LyricsRepository
 import com.flacify.music.core.data.repository.LyricsRepositoryImpl
 import com.flacify.music.core.data.repository.PlaylistRepository
@@ -41,4 +43,10 @@ abstract class DataModule {
     abstract fun bindLyricsRepository(
         impl: LyricsRepositoryImpl
     ): LyricsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindArtistImageFetcher(
+        impl: MusicBrainzWikimediaFetcher
+    ): ArtistImageFetcher
 }

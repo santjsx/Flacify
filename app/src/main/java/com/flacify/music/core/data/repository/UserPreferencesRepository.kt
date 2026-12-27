@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.flacify.music.core.designsystem.theme.AuraTheme
 import com.flacify.music.core.model.AlbumSortOption
+import com.flacify.music.core.model.ArtistDetailSortOption
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,12 +31,18 @@ interface UserPreferencesRepository {
     val minTrackDurationSec: Flow<Int>
     val gaplessEnabled: Flow<Boolean>
     val albumSortOption: Flow<AlbumSortOption>
+    val downloadArtistImagesEnabled: Flow<Boolean>
+    val artistImagesWifiOnly: Flow<Boolean>
+    val artistDetailSortOption: Flow<ArtistDetailSortOption>
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setAuraTheme(theme: AuraTheme)
     suspend fun setMinTrackDurationSec(seconds: Int)
     suspend fun setGaplessEnabled(enabled: Boolean)
     suspend fun setAlbumSortOption(option: AlbumSortOption)
+    suspend fun setDownloadArtistImagesEnabled(enabled: Boolean)
+    suspend fun setArtistImagesWifiOnly(enabled: Boolean)
+    suspend fun setArtistDetailSortOption(option: ArtistDetailSortOption)
 }
 
 @Singleton
@@ -49,6 +56,9 @@ class UserPreferencesRepositoryImpl @Inject constructor(
         val MIN_TRACK_DURATION_SEC = intPreferencesKey("min_track_duration_sec")
         val GAPLESS_ENABLED = booleanPreferencesKey("gapless_enabled")
         val ALBUM_SORT_OPTION = stringPreferencesKey("album_sort_option")
+        val DOWNLOAD_ARTIST_IMAGES = booleanPreferencesKey("download_artist_images_enabled")
+        val ARTIST_IMAGES_WIFI_ONLY = booleanPreferencesKey("artist_images_wifi_only")
+        val ARTIST_DETAIL_SORT_OPTION = stringPreferencesKey("artist_detail_sort_option")
     }
 
     override val themeMode: Flow<ThemeMode> = context.dataStore.data.map { preferences ->
@@ -86,6 +96,23 @@ class UserPreferencesRepositoryImpl @Inject constructor(
         }
     }
 
+    override val downloadArtistImagesEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.DOWNLOAD_ARTIST_IMAGES] ?: false
+    }
+
+    override val artistImagesWifiOnly: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.ARTIST_IMAGES_WIFI_ONLY] ?: true
+    }
+
+    override val artistDetailSortOption: Flow<ArtistDetailSortOption> = context.dataStore.data.map { preferences ->
+        val optionStr = preferences[PreferencesKeys.ARTIST_DETAIL_SORT_OPTION] ?: ArtistDetailSortOption.TITLE.name
+        try {
+            ArtistDetailSortOption.valueOf(optionStr)
+        } catch (_: Exception) {
+            ArtistDetailSortOption.TITLE
+        }
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.THEME_MODE] = mode.name
@@ -113,6 +140,24 @@ class UserPreferencesRepositoryImpl @Inject constructor(
     override suspend fun setAlbumSortOption(option: AlbumSortOption) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.ALBUM_SORT_OPTION] = option.name
+        }
+    }
+
+    override suspend fun setDownloadArtistImagesEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.DOWNLOAD_ARTIST_IMAGES] = enabled
+        }
+    }
+
+    override suspend fun setArtistImagesWifiOnly(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.ARTIST_IMAGES_WIFI_ONLY] = enabled
+        }
+    }
+
+    override suspend fun setArtistDetailSortOption(option: ArtistDetailSortOption) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.ARTIST_DETAIL_SORT_OPTION] = option.name
         }
     }
 }

@@ -29,4 +29,5 @@
 -keepclassmembers enum com.flacify.music.core.data.repository.ThemeMode { *; }
 -keepclassmembers enum com.flacify.music.core.designsystem.theme.AuraTheme { *; }
 -keepclassmembers enum com.flacify.music.core.model.AlbumSortOption { *; }
+-keepclassmembers enum com.flacify.music.core.model.ArtistDetailSortOption { *; }
 

@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flacify.music.core.designsystem.icon.FlacifyIcons
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
+import com.flacify.music.core.model.Artist
+import com.flacify.music.core.ui.component.ArtistArtworkView
 import com.flacify.music.core.ui.component.SongRow
 import com.flacify.music.core.ui.component.rememberFloatingDockBottomClearance
 import com.flacify.music.core.ui.state.FlacifyEmptyStateLayout
@@ -63,12 +65,14 @@ enum class SearchFilter(val title: String) {
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
+    onArtistClick: ((Artist) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
     val page by viewModel.searchResults.collectAsStateWithLifecycle()
     val isSearching = query.isNotBlank() && page.query != query.trim()
     val results = if (query.isBlank() || isSearching) emptyList() else page.songs
+    val artistResults = if (query.isBlank() || isSearching) emptyList() else page.artists
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val currentSong by viewModel.currentPlayingSong.collectAsStateWithLifecycle()
@@ -90,17 +94,17 @@ fun SearchScreen(
         viewModel.clearQuery()
     }
 
+    val filteredArtists = remember(artistResults, selectedFilter) {
+        if (selectedFilter == SearchFilter.ALL || selectedFilter == SearchFilter.ARTISTS) artistResults
+        else emptyList()
+    }
+
     val filteredResults = remember(results, selectedFilter, query) {
-        if (selectedFilter == SearchFilter.ALL) results
-        else {
-            results.filter { song ->
-                when (selectedFilter) {
-                    SearchFilter.SONGS -> song.title.contains(query.trim(), ignoreCase = true)
-                    SearchFilter.ALBUMS -> song.albumTitle.contains(query.trim(), ignoreCase = true)
-                    SearchFilter.ARTISTS -> song.artistName.contains(query.trim(), ignoreCase = true)
-                    SearchFilter.ALL -> true
-                }
-            }
+        when (selectedFilter) {
+            SearchFilter.ALL -> results
+            SearchFilter.ARTISTS -> emptyList()
+            SearchFilter.SONGS -> results.filter { it.title.contains(query.trim(), ignoreCase = true) }
+            SearchFilter.ALBUMS -> results.filter { it.albumTitle.contains(query.trim(), ignoreCase = true) }
         }
     }
 
@@ -238,7 +242,7 @@ fun SearchScreen(
             Spacer(modifier = Modifier.weight(1f))
         } else if (isSearching) {
             FlacifyStateLoader(text = "Searching…")
-        } else if (filteredResults.isEmpty()) {
+        } else if (filteredResults.isEmpty() && filteredArtists.isEmpty()) {
             FlacifyEmptyStateLayout(
                 title = "No results.",
                 explanation = "Nothing matched “$query”.",
@@ -259,15 +263,87 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomClearance)
             ) {
-                items(filteredResults, key = { it.id }) { song ->
-                    SongRow(
-                        song = song,
-                        isPlaying = currentSong?.id == song.id && isPlaying,
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.playSong(song)
+                if (filteredArtists.isNotEmpty()) {
+                    if (selectedFilter == SearchFilter.ALL) {
+                        item(key = "section_artists") {
+                            Text(
+                                text = "ARTISTS",
+                                style = FlacifyTheme.typography.playbackTimestamp.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.4.sp
+                                ),
+                                color = colors.tertiaryText,
+                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp)
+                            )
                         }
-                    )
+                    }
+                    items(filteredArtists, key = { "artist_${it.id}" }) { artist ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 68.dp)
+                                    .clickable {
+                                        focusManager.clearFocus()
+                                        onArtistClick?.invoke(artist)
+                                    }
+                                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ArtistArtworkView(
+                                    artist = artist,
+                                    size = 48.dp,
+                                    cornerRadius = 4.dp
+                                )
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Text(
+                                    text = artist.name,
+                                    style = FlacifyTheme.typography.songTitle.copy(fontSize = 16.sp),
+                                    color = colors.primaryText,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 12.dp)
+                                )
+                                Text(
+                                    text = if (artist.trackCount == 1) "1 song" else "${artist.trackCount} songs",
+                                    style = FlacifyTheme.typography.trackDuration.copy(fontSize = 12.5.sp),
+                                    color = colors.tertiaryText,
+                                    maxLines = 1
+                                )
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                                thickness = 0.5.dp,
+                                color = colors.divider
+                            )
+                        }
+                    }
+                }
+
+                if (filteredResults.isNotEmpty()) {
+                    if (selectedFilter == SearchFilter.ALL && filteredArtists.isNotEmpty()) {
+                        item(key = "section_songs") {
+                            Text(
+                                text = "SONGS",
+                                style = FlacifyTheme.typography.playbackTimestamp.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.4.sp
+                                ),
+                                color = colors.tertiaryText,
+                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 6.dp)
+                            )
+                        }
+                    }
+                    items(filteredResults, key = { "song_${it.id}" }) { song ->
+                        SongRow(
+                            song = song,
+                            isPlaying = currentSong?.id == song.id && isPlaying,
+                            onClick = {
+                                focusManager.clearFocus()
+                                viewModel.playSong(song)
+                            }
+                        )
+                    }
                 }
             }
         }

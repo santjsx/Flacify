@@ -1,6 +1,9 @@
 package com.flacify.music.feature.library
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -42,9 +45,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,13 +73,17 @@ import com.flacify.music.core.designsystem.theme.bounceClick
 import com.flacify.music.core.model.Album
 import com.flacify.music.core.model.AlbumSortOption
 import com.flacify.music.core.model.Artist
+import com.flacify.music.core.model.ArtistDetailSortOption
 import com.flacify.music.core.model.Playlist
 import com.flacify.music.core.model.Song
 import com.flacify.music.core.model.SortOption
+import com.flacify.music.core.ui.component.ArtistArtworkView
 import com.flacify.music.core.ui.component.ConfirmRemovalDialog
 import com.flacify.music.core.ui.component.FlacifyAuraPanel
+import com.flacify.music.core.ui.component.FlacifyGlassDialog
 import com.flacify.music.core.ui.component.FlacifyGlassDropdownMenu
 import com.flacify.music.core.ui.component.FlacifyGlassMenuItem
+import com.flacify.music.core.ui.component.LocalFlacifyToast
 import com.flacify.music.core.ui.component.SongOptionsPanel
 import com.flacify.music.core.ui.component.SongRow
 import com.flacify.music.core.ui.component.rememberFloatingDockBottomClearance
@@ -83,6 +92,7 @@ import com.flacify.music.core.ui.state.FlacifyErrorStateLayout
 import com.flacify.music.core.ui.state.FlacifyStateLoader
 import com.flacify.music.feature.playlists.AddToPlaylistSheet
 import com.flacify.music.feature.playlists.NewPlaylistDialog
+import kotlinx.coroutines.launch
 
 private val CoreLibraryTabs = listOf(
     LibraryTab.SONGS,
@@ -103,6 +113,8 @@ fun LibraryScreen(
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val sortOption by viewModel.sortOption.collectAsStateWithLifecycle()
     val albumSortOption by viewModel.albumSortOption.collectAsStateWithLifecycle()
+    val artistDetailSortOption by viewModel.artistDetailSortOption.collectAsStateWithLifecycle()
+    val downloadArtistImagesEnabled by viewModel.downloadArtistImagesEnabled.collectAsStateWithLifecycle()
     val songCount by viewModel.songCount.collectAsStateWithLifecycle()
     val albumCount by viewModel.albumCount.collectAsStateWithLifecycle()
     val artistCount by viewModel.artistCount.collectAsStateWithLifecycle()
@@ -504,9 +516,10 @@ fun LibraryScreen(
                         contentPadding = PaddingValues(top = 4.dp, bottom = bottomClearance)
                     ) {
                         items(artists, key = { it.id }) { artist ->
-                            TypographicIndexRow(
-                                title = artist.name,
-                                trailing = artist.trackCount.toString(),
+                            ArtistIndexRow(
+                                artist = artist,
+                                downloadEnabled = downloadArtistImagesEnabled,
+                                onRequestThumbnail = { viewModel.requestArtistThumbnail(artist) },
                                 onClick = { viewModel.selectArtist(artist) }
                             )
                         }
@@ -584,21 +597,50 @@ fun LibraryScreen(
             }
         ) {
             displayedArtist?.let { artist ->
+                val toast = LocalFlacifyToast.current
+                val scope = rememberCoroutineScope()
+                val photoPickerLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickVisualMedia()
+                ) { uri ->
+                    if (uri != null) {
+                        scope.launch {
+                            val ok = viewModel.setCustomArtistImage(artist.id, uri)
+                            toast?.show(if (ok) "Artist image updated" else "Couldn't load image")
+                        }
+                    }
+                }
+
                 ArtistDetailScreen(
                     artist = artist,
                     songs = selectedArtistSongs,
+                    sortOption = artistDetailSortOption,
                     currentSong = currentSong,
                     isPlaying = isPlaying,
                     bottomClearance = bottomClearance,
                     onBack = { viewModel.selectArtist(null) },
-                    onPlayAll = {
-                        if (selectedArtistSongs.isNotEmpty()) viewModel.playQueue(selectedArtistSongs, 0)
-                    },
-                    onShuffle = {
-                        if (selectedArtistSongs.isNotEmpty()) viewModel.playQueue(selectedArtistSongs.shuffled(), 0)
-                    },
+                    onSortSelected = viewModel::selectArtistDetailSortOption,
+                    onPlayAll = { viewModel.playAllForArtist(artist.id, shuffle = false) },
+                    onShuffle = { viewModel.playAllForArtist(artist.id, shuffle = true) },
                     onSongClick = { viewModel.playSong(it, selectedArtistSongs) },
-                    onSongMoreClick = { selectedSongForOptions = it }
+                    onSongMoreClick = { selectedSongForOptions = it },
+                    onRefreshImage = {
+                        viewModel.refreshArtistArtwork(artist.id)
+                        toast?.show(
+                            if (downloadArtistImagesEnabled) "Refreshing artist image…"
+                            else "Enable online artist images in Settings"
+                        )
+                    },
+                    onChangeImage = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onResetImage = {
+                        scope.launch {
+                            viewModel.resetArtistImage(artist.id)
+                            toast?.show("Artist image reset")
+                        }
+                    }
                 )
             }
         }
@@ -682,14 +724,9 @@ fun LibraryScreen(
                     }
                 }
             } else null,
-            onGoToArtist = if (selectedArtist?.id != song.artistId && song.artistId > 0L) {
+            onGoToArtist = if (selectedArtist == null) {
                 {
-                    artists.find { it.id == song.artistId }?.let { artist ->
-                        viewModel.selectPlaylist(null)
-                        viewModel.selectAlbum(null)
-                        viewModel.selectTab(LibraryTab.ARTISTS)
-                        viewModel.selectArtist(artist)
-                    }
+                    viewModel.openArtistForSong(song.id)
                 }
             } else null,
             onRemoveFromPlaylist = if (activePlaylist != null) {
@@ -782,6 +819,72 @@ private fun AlbumGalleryTile(
             color = colors.secondaryText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ArtistIndexRow(
+    artist: Artist,
+    downloadEnabled: Boolean,
+    onRequestThumbnail: () -> Unit,
+    onClick: () -> Unit
+) {
+    val colors = FlacifyTheme.colors
+
+    // Only triggers a throttled, deduplicated background fetch when user opted in
+    LaunchedEffect(artist.id, downloadEnabled) {
+        if (downloadEnabled && !artist.isUnknown && artist.userImageUri.isNullOrBlank()) {
+            onRequestThumbnail()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ArtistArtworkView(
+                artist = artist,
+                size = 52.dp,
+                cornerRadius = 4.dp,
+                targetDecodePx = 192
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = artist.name,
+                style = FlacifyTheme.typography.songTitle.copy(
+                    fontSize = 16.5.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.Medium,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                color = colors.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 16.dp)
+            )
+            Text(
+                text = if (artist.trackCount == 1) "1" else artist.trackCount.toString(),
+                style = FlacifyTheme.typography.trackDuration.copy(
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                color = colors.tertiaryText,
+                maxLines = 1
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            thickness = 0.5.dp,
+            color = colors.divider
         )
     }
 }
@@ -1241,28 +1344,63 @@ private fun AlbumDetailScreen(
 }
 
 /**
- * Full-screen Swiss editorial Artist Detail view:
- * pure typographic gallery header (no placeholder avatar circle),
- * unwrapped multi-line artist headline for long credits, singularized tabular
- * metadata, single inverted Play action, and a clean SongRow tracklist.
+ * Compact Swiss editorial Artist Detail view:
+ * - Compact back bar + overflow menu (Refresh/Change/Reset image, Credits, Sort)
+ * - 132dp square artist photograph alongside canonical name, song count, album count & duration
+ * - Single inverted monochrome Play All button + quiet Shuffle text action
+ * - Complete local song list (including collaborations) showing original raw artist credits
  */
 @Composable
 private fun ArtistDetailScreen(
     artist: Artist,
     songs: List<Song>,
+    sortOption: ArtistDetailSortOption,
     currentSong: Song?,
     isPlaying: Boolean,
     bottomClearance: androidx.compose.ui.unit.Dp,
     onBack: () -> Unit,
+    onSortSelected: (ArtistDetailSortOption) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onSongClick: (Song) -> Unit,
-    onSongMoreClick: (Song) -> Unit
+    onSongMoreClick: (Song) -> Unit,
+    onRefreshImage: () -> Unit,
+    onChangeImage: () -> Unit,
+    onResetImage: () -> Unit
 ) {
     val colors = FlacifyTheme.colors
     val songTotal = songs.size.takeIf { it > 0 } ?: artist.trackCount
-    val albumLabel = if (artist.albumCount == 1) "1 album" else "${artist.albumCount} albums"
-    val songLabel = if (songTotal == 1) "1 song" else "$songTotal songs"
+    val albumTotal = remember(songs, artist.albumCount) {
+        if (songs.isNotEmpty()) songs.map { it.albumId }.filter { it > 0L }.distinct().size
+        else artist.albumCount
+    }
+    val totalDurationFormatted = remember(songs, artist.totalDurationMs) {
+        val totalMs = if (songs.isNotEmpty()) songs.sumOf { it.durationMs } else artist.totalDurationMs
+        if (totalMs <= 0L) ""
+        else {
+            val mins = totalMs / 60_000L
+            val hrs = mins / 60L
+            val rem = mins % 60L
+            when {
+                hrs > 0 && rem > 0 -> "${hrs}h ${rem}m"
+                hrs > 0 -> "${hrs}h"
+                mins > 0 -> "$mins min"
+                else -> "${(totalMs / 1000L).coerceAtLeast(1)}s"
+            }
+        }
+    }
+
+    val metaLine = remember(songTotal, albumTotal, totalDurationFormatted) {
+        val parts = mutableListOf<String>()
+        parts.add(if (songTotal == 1) "1 song" else "$songTotal songs")
+        if (albumTotal > 0) parts.add(if (albumTotal == 1) "1 album" else "$albumTotal albums")
+        if (totalDurationFormatted.isNotEmpty()) parts.add(totalDurationFormatted)
+        parts.joinToString(" · ")
+    }
+
+    var showSortMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showCreditsDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -1280,11 +1418,11 @@ private fun ArtistDetailScreen(
             contentPadding = PaddingValues(bottom = bottomClearance)
         ) {
             item {
-                // Minimal top bar: back arrow (optically aligned to 24dp rail) + quiet track total
+                // Compact top bar: back navigation + sort + overflow menu
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 11.dp, end = 24.dp, top = 10.dp, bottom = 10.dp),
+                        .padding(start = 11.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1300,47 +1438,142 @@ private fun ArtistDetailScreen(
                         )
                     }
 
-                    Text(
-                        text = songTotal.toString().padStart(2, '0'),
-                        style = FlacifyTheme.typography.playbackTimestamp.copy(fontSize = 11.5.sp),
-                        color = colors.tertiaryText
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            Text(
+                                text = "Sort",
+                                style = FlacifyTheme.typography.bodyMedium,
+                                color = colors.secondaryText,
+                                modifier = Modifier
+                                    .clickable { showSortMenu = true }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                            )
+                            FlacifyGlassDropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false }
+                            ) {
+                                ArtistDetailSortOption.entries.forEach { option ->
+                                    FlacifyGlassMenuItem(
+                                        text = option.displayName,
+                                        selected = option == sortOption,
+                                        onClick = {
+                                            onSortSelected(option)
+                                            showSortMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!artist.isUnknown) {
+                            Box {
+                                IconButton(
+                                    onClick = { showOverflowMenu = true },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = FlacifyIcons.More,
+                                        contentDescription = "Artist options",
+                                        tint = colors.secondaryText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                FlacifyGlassDropdownMenu(
+                                    expanded = showOverflowMenu,
+                                    onDismissRequest = { showOverflowMenu = false }
+                                ) {
+                                    FlacifyGlassMenuItem(
+                                        text = "Change artist image",
+                                        selected = false,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            onChangeImage()
+                                        }
+                                    )
+                                    FlacifyGlassMenuItem(
+                                        text = "Refresh artist image",
+                                        selected = false,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            onRefreshImage()
+                                        }
+                                    )
+                                    if (!artist.userImageUri.isNullOrBlank() || !artist.cachedImagePath.isNullOrBlank()) {
+                                        FlacifyGlassMenuItem(
+                                            text = "Reset artist image",
+                                            selected = false,
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                onResetImage()
+                                            }
+                                        )
+                                    }
+                                    if (!artist.artworkLicense.isNullOrBlank() || !artist.artworkSource.isNullOrBlank()) {
+                                        FlacifyGlassMenuItem(
+                                            text = "Image credits",
+                                            selected = false,
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                showCreditsDialog = true
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Pure typographic editorial headline (handles long collaborative artist names cleanly)
-                Column(
+                // Compact editorial header: 132dp square photograph + canonical name & metadata
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Text(
-                        text = artist.name,
-                        style = FlacifyTheme.typography.displayHero.copy(
-                            fontSize = 36.sp,
-                            lineHeight = 40.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-1.4).sp,
-                            brush = com.flacify.music.core.designsystem.theme.FlacifyAura.textBrush(colors.isDark)
-                        ),
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis
+                    ArtistArtworkView(
+                        artist = artist,
+                        size = 132.dp,
+                        cornerRadius = 4.dp,
+                        targetDecodePx = 512
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "$albumLabel · $songLabel",
-                        style = FlacifyTheme.typography.playbackTimestamp.copy(fontSize = 11.5.sp),
-                        color = colors.secondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Spacer(modifier = Modifier.width(18.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Text(
+                            text = artist.name,
+                            style = FlacifyTheme.typography.heading1.copy(
+                                fontSize = 26.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.9).sp,
+                                brush = com.flacify.music.core.designsystem.theme.FlacifyAura.textBrush(colors.isDark)
+                            ),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = metaLine,
+                            style = FlacifyTheme.typography.playbackTimestamp.copy(
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp
+                            ),
+                            color = colors.secondaryText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                if (songs.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(28.dp))
+                if (songTotal > 0) {
+                    Spacer(modifier = Modifier.height(22.dp))
 
-                    // Single inverted monochrome Play button + quiet Shuffle text link
+                    // Single inverted monochrome Play All button + quiet Shuffle text link
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1370,7 +1603,7 @@ private fun ArtistDetailScreen(
                                         .offset(x = 1.dp)
                                 )
                                 Text(
-                                    text = "Play",
+                                    text = "Play All",
                                     style = FlacifyTheme.typography.button,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.onAccent,
@@ -1391,14 +1624,14 @@ private fun ArtistDetailScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 24.dp),
                         thickness = 0.5.dp,
                         color = colors.divider
                     )
                 } else {
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
 
@@ -1428,6 +1661,73 @@ private fun ArtistDetailScreen(
                 }
             }
         }
+    }
+
+    if (showCreditsDialog) {
+        FlacifyGlassDialog(
+            onDismissRequest = { showCreditsDialog = false },
+            title = {
+                Text(
+                    text = "Image credits",
+                    style = FlacifyTheme.typography.heading2,
+                    color = colors.primaryText
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = artist.name,
+                        style = FlacifyTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = colors.primaryText
+                    )
+                    Text(
+                        text = "Source: ${artist.artworkSource ?: "Local fallback"}",
+                        style = FlacifyTheme.typography.caption,
+                        color = colors.secondaryText
+                    )
+                    artist.artworkAuthor?.let { author ->
+                        Text(
+                            text = "Author: $author",
+                            style = FlacifyTheme.typography.caption,
+                            color = colors.secondaryText
+                        )
+                    }
+                    artist.artworkLicense?.let { license ->
+                        Text(
+                            text = "License: $license",
+                            style = FlacifyTheme.typography.caption,
+                            color = colors.secondaryText
+                        )
+                    }
+                    artist.artworkLicenseUrl?.let { url ->
+                        Text(
+                            text = url,
+                            style = FlacifyTheme.typography.caption,
+                            color = colors.tertiaryText
+                        )
+                    }
+                    artist.artworkPageUrl?.let { url ->
+                        Text(
+                            text = "Page: $url",
+                            style = FlacifyTheme.typography.caption,
+                            color = colors.tertiaryText
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Box(
+                    modifier = Modifier
+                        .clip(FlacifyTheme.shapes.micro)
+                        .background(colors.accent)
+                        .clickable { showCreditsDialog = false }
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Done", color = colors.onAccent, style = FlacifyTheme.typography.primaryButton, maxLines = 1)
+                }
+            }
+        )
     }
 }
 

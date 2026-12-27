@@ -1,9 +1,11 @@
 package com.flacify.music.feature.library
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.flacify.music.core.data.artist.artwork.ArtistArtworkManager
 import com.flacify.music.core.data.repository.PlaybackRepository
 import com.flacify.music.core.data.repository.PlaylistRepository
 import com.flacify.music.core.data.repository.SongRepository
@@ -11,6 +13,7 @@ import com.flacify.music.core.data.repository.UserPreferencesRepository
 import com.flacify.music.core.model.Album
 import com.flacify.music.core.model.AlbumSortOption
 import com.flacify.music.core.model.Artist
+import com.flacify.music.core.model.ArtistDetailSortOption
 import com.flacify.music.core.model.Playlist
 import com.flacify.music.core.model.Song
 import com.flacify.music.core.model.SortOption
@@ -40,7 +43,8 @@ class LibraryViewModel @Inject constructor(
     private val songRepository: SongRepository,
     private val playbackRepository: PlaybackRepository,
     private val playlistRepository: PlaylistRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val artistArtworkManager: ArtistArtworkManager
 ) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(LibraryTab.SONGS)
@@ -51,6 +55,12 @@ class LibraryViewModel @Inject constructor(
 
     val albumSortOption: StateFlow<AlbumSortOption> = userPreferencesRepository.albumSortOption
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AlbumSortOption.TITLE_ASC)
+
+    val artistDetailSortOption: StateFlow<ArtistDetailSortOption> = userPreferencesRepository.artistDetailSortOption
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ArtistDetailSortOption.TITLE)
+
+    val downloadArtistImagesEnabled: StateFlow<Boolean> = userPreferencesRepository.downloadArtistImagesEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val songCount = songRepository.getSongCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
@@ -106,15 +116,30 @@ class LibraryViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _selectedArtist = MutableStateFlow<Artist?>(null)
-    val selectedArtist: StateFlow<Artist?> = _selectedArtist.asStateFlow()
+    private val _selectedArtistId = MutableStateFlow<Long?>(null)
 
-    val selectedArtistSongs: StateFlow<List<Song>> = _selectedArtist
-        .flatMapLatest { artist ->
-            if (artist != null) songRepository.getSongsByArtist(artist.id)
-            else flowOf(emptyList())
+    private val _selectedArtistFallback = MutableStateFlow<Artist?>(null)
+
+    val selectedArtist: StateFlow<Artist?> = _selectedArtistId
+        .flatMapLatest { artistId ->
+            if (artistId != null) {
+                songRepository.observeArtistById(artistId)
+                    .map { live -> live ?: _selectedArtistFallback.value?.takeIf { it.id == artistId } }
+            } else {
+                flowOf(null)
+            }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val selectedArtistSongs: StateFlow<List<Song>> = combine(
+        _selectedArtistId.flatMapLatest { artistId ->
+            if (artistId != null) songRepository.getSongsByArtist(artistId)
+            else flowOf(emptyList())
+        },
+        artistDetailSortOption
+    ) { songs, sort ->
+        sortArtistSongs(songs, sort)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _selectedPlaylist = MutableStateFlow<Playlist?>(null)
     val selectedPlaylist: StateFlow<Playlist?> = _selectedPlaylist.asStateFlow()
@@ -149,12 +174,75 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    fun selectArtistDetailSortOption(sort: ArtistDetailSortOption) {
+        viewModelScope.launch {
+            userPreferencesRepository.setArtistDetailSortOption(sort)
+        }
+    }
+
     fun selectAlbum(album: Album?) {
         _selectedAlbum.value = album
     }
 
     fun selectArtist(artist: Artist?) {
-        _selectedArtist.value = artist
+        _selectedArtistFallback.value = artist
+        _selectedArtistId.value = artist?.id
+        if (artist != null && !artist.isUnknown) {
+            artistArtworkManager.requestArtworkIfEligible(artist.id, targetWidthPx = 640)
+        }
+    }
+
+    fun openArtistForSong(songId: Long) {
+        viewModelScope.launch {
+            val canonicalArtistId = songRepository.getPrimaryArtistIdForSong(songId) ?: return@launch
+            val artist = artists.value.find { it.id == canonicalArtistId }
+                ?: Artist(id = canonicalArtistId, name = "", trackCount = 0, albumCount = 0)
+            selectPlaylist(null)
+            selectAlbum(null)
+            selectTab(LibraryTab.ARTISTS)
+            selectArtist(artist)
+        }
+    }
+
+    fun openArtistById(artistId: Long, fallback: Artist? = null) {
+        val artist = artists.value.find { it.id == artistId } ?: fallback ?: return
+        selectPlaylist(null)
+        selectAlbum(null)
+        selectTab(LibraryTab.ARTISTS)
+        selectArtist(artist)
+    }
+
+    fun requestArtistThumbnail(artist: Artist) {
+        if (!artist.isUnknown) {
+            artistArtworkManager.requestArtworkIfEligible(artist.id, targetWidthPx = 256)
+        }
+    }
+
+    fun refreshArtistArtwork(artistId: Long) {
+        artistArtworkManager.requestArtworkIfEligible(artistId, forceRefresh = true, targetWidthPx = 640)
+    }
+
+    suspend fun setCustomArtistImage(artistId: Long, uri: Uri): Boolean {
+        return artistArtworkManager.setCustomArtistImage(artistId, uri)
+    }
+
+    suspend fun resetArtistImage(artistId: Long) {
+        artistArtworkManager.resetArtistImage(artistId)
+    }
+
+    fun playAllForArtist(artistId: Long, shuffle: Boolean = false) {
+        viewModelScope.launch {
+            val loaded = selectedArtistSongs.value
+            val fullList = if (loaded.isNotEmpty() && _selectedArtistId.value == artistId) {
+                loaded
+            } else {
+                sortArtistSongs(songRepository.getAllSongsByArtistOnce(artistId), artistDetailSortOption.value)
+            }
+            val deduped = fullList.distinctBy { it.id }
+            if (deduped.isEmpty()) return@launch
+            val queue = if (shuffle) deduped.shuffled() else deduped
+            playbackRepository.playSong(queue.first(), queue)
+        }
     }
 
     fun selectPlaylist(playlist: Playlist?) {
@@ -186,9 +274,10 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun playSong(song: Song, songs: List<Song> = emptyList()) {
-        val startIndex = songs.indexOfFirst { it.id == song.id }
+        val deduped = if (songs.isNotEmpty()) songs.distinctBy { it.id } else emptyList()
+        val startIndex = deduped.indexOfFirst { it.id == song.id }
         if (startIndex >= 0) {
-            playbackRepository.playQueue(songs, startIndex)
+            playbackRepository.playQueue(deduped, startIndex)
         } else {
             // Paging may have refreshed between displaying the row and handling the tap.
             playbackRepository.playSong(song)
@@ -196,9 +285,10 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun playQueue(songs: List<Song>, startIndex: Int = 0) {
-        if (songs.isNotEmpty()) {
-            val songToPlay = songs.getOrElse(startIndex) { songs.first() }
-            playbackRepository.playSong(songToPlay, songs)
+        val deduped = songs.distinctBy { it.id }
+        if (deduped.isNotEmpty()) {
+            val songToPlay = deduped.getOrElse(startIndex) { deduped.first() }
+            playbackRepository.playSong(songToPlay, deduped)
         }
     }
 
@@ -216,6 +306,34 @@ class LibraryViewModel @Inject constructor(
 
     fun addToQueue(song: Song) {
         playbackRepository.addToQueue(song)
+    }
+
+    private fun sortArtistSongs(songs: List<Song>, sort: ArtistDetailSortOption): List<Song> {
+        val deduped = songs.distinctBy { it.id }
+        return when (sort) {
+            ArtistDetailSortOption.TITLE -> deduped.sortedWith(
+                compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            )
+            ArtistDetailSortOption.ALBUM -> deduped.sortedWith(
+                compareBy<Song, String>(String.CASE_INSENSITIVE_ORDER) { it.albumTitle }
+                    .thenBy { it.discNumber }
+                    .thenBy { it.trackNumber }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            )
+            ArtistDetailSortOption.DATE_ADDED -> deduped.sortedWith(
+                compareByDescending<Song> { it.dateAdded }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            )
+            ArtistDetailSortOption.YEAR -> deduped.sortedWith(
+                compareByDescending<Song> { it.year }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.albumTitle }
+                    .thenBy { it.trackNumber }
+            )
+            ArtistDetailSortOption.DURATION -> deduped.sortedWith(
+                compareByDescending<Song> { it.durationMs }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            )
+        }
     }
 }
 

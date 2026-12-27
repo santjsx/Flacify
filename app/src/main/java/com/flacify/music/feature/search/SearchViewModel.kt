@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flacify.music.core.data.repository.PlaybackRepository
 import com.flacify.music.core.data.repository.SongRepository
+import com.flacify.music.core.model.Artist
 import com.flacify.music.core.model.Song
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +16,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-data class SearchResults(val query: String, val songs: List<Song>)
+data class SearchResults(
+    val query: String,
+    val songs: List<Song>,
+    val artists: List<Artist> = emptyList()
+)
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
@@ -32,13 +37,15 @@ class SearchViewModel @Inject constructor(
     val searchResults = _searchQuery
         .mapLatest { input ->
             val query = input.trim()
-            if (query.isEmpty()) SearchResults("", emptyList())
+            if (query.isEmpty()) SearchResults("", emptyList(), emptyList())
             else {
                 delay(300)
-                SearchResults(query, songRepository.searchSongs(query))
+                val songs = songRepository.searchSongs(query)
+                val artists = songRepository.searchArtists(query)
+                SearchResults(query, songs, artists)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SearchResults("", emptyList()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SearchResults("", emptyList(), emptyList()))
 
     fun updateQuery(newQuery: String) {
         _searchQuery.value = newQuery

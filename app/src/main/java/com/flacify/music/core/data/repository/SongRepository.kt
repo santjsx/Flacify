@@ -4,8 +4,11 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import com.flacify.music.core.data.artist.ArtistIndexManager
+import com.flacify.music.core.data.artist.ArtistNormalizer
 import com.flacify.music.core.data.scanner.MediaStoreScanner
 import com.flacify.music.core.data.scanner.ScanStatus
+import com.flacify.music.core.database.dao.ArtistDao
 import com.flacify.music.core.database.dao.SongDao
 import com.flacify.music.core.model.Album
 import com.flacify.music.core.model.Artist
@@ -24,8 +27,11 @@ interface SongRepository {
     fun getArtistCount(): Flow<Int>
     fun getAllAlbums(): Flow<List<Album>>
     fun getAllArtists(): Flow<List<Artist>>
+    fun observeArtistById(artistId: Long): Flow<Artist?>
     fun getSongsByAlbum(albumId: Long): Flow<List<Song>>
     fun getSongsByArtist(artistId: Long): Flow<List<Song>>
+    suspend fun getAllSongsByArtistOnce(artistId: Long): List<Song>
+    suspend fun getPrimaryArtistIdForSong(songId: Long): Long?
     fun getRecentlyAddedSongs(): Flow<List<Song>>
     fun getMostPlayedSongs(): Flow<List<Song>>
     fun getFavoriteSongs(): Flow<List<Song>>
@@ -33,12 +39,16 @@ interface SongRepository {
     suspend fun setFavorite(songId: Long, isFavorite: Boolean)
     suspend fun recordPlayback(songId: Long)
     suspend fun searchSongs(query: String): List<Song>
+    suspend fun searchArtists(query: String): List<Artist>
     suspend fun scanLibrary(): ScanStatus
+    suspend fun ensureArtistIndexUpToDate()
 }
 
 @Singleton
 class SongRepositoryImpl @Inject constructor(
     private val songDao: SongDao,
+    private val artistDao: ArtistDao,
+    private val artistIndexManager: ArtistIndexManager,
     private val scanner: MediaStoreScanner,
     private val userPreferencesRepository: UserPreferencesRepository
 ) : SongRepository {
@@ -71,19 +81,28 @@ class SongRepositoryImpl @Inject constructor(
 
     override fun getAlbumCount(): Flow<Int> = songDao.getAlbumCount()
 
-    override fun getArtistCount(): Flow<Int> = songDao.getArtistCount()
+    override fun getArtistCount(): Flow<Int> = artistDao.getArtistCount()
 
     override fun getAllAlbums(): Flow<List<Album>> =
         songDao.getAllAlbums().map { list -> list.map { it.toDomain() } }
 
     override fun getAllArtists(): Flow<List<Artist>> =
-        songDao.getAllArtists().map { list -> list.map { it.toDomain() } }
+        artistDao.getAllArtists().map { list -> list.map { it.toDomain() } }
+
+    override fun observeArtistById(artistId: Long): Flow<Artist?> =
+        artistDao.observeArtistById(artistId).map { it?.toDomain() }
 
     override fun getSongsByAlbum(albumId: Long): Flow<List<Song>> =
         songDao.getSongsByAlbum(albumId).map { list -> list.map { it.toDomain() } }
 
     override fun getSongsByArtist(artistId: Long): Flow<List<Song>> =
-        songDao.getSongsByArtist(artistId).map { list -> list.map { it.toDomain() } }
+        artistDao.getSongsByArtist(artistId).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun getAllSongsByArtistOnce(artistId: Long): List<Song> =
+        artistDao.getAllSongsByArtistOnce(artistId).map { it.toDomain() }
+
+    override suspend fun getPrimaryArtistIdForSong(songId: Long): Long? =
+        artistDao.getPrimaryArtistIdForSong(songId)
 
     override fun getRecentlyAddedSongs(): Flow<List<Song>> =
         songDao.getRecentlyAddedSongs().map { list -> list.map { it.toDomain() } }
@@ -109,15 +128,40 @@ class SongRepositoryImpl @Inject constructor(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
         val ftsQuery = sanitizeFtsPrefixQuery(trimmed)
-        if (ftsQuery.isNotEmpty()) {
-            val ftsHits = runCatching { songDao.searchSongsFts(ftsQuery, pageSize = 50) }
+        val normalizedArtistQuery = ArtistNormalizer.toNormalizedKey(trimmed)
+
+        val directHits = if (ftsQuery.isNotEmpty()) {
+            runCatching { songDao.searchSongsFts(ftsQuery, pageSize = 50) }
                 .getOrDefault(emptyList())
-            if (ftsHits.isNotEmpty()) {
-                return ftsHits.map { it.toDomain() }
-            }
+                .ifEmpty { songDao.searchSongs(trimmed) }
+        } else {
+            songDao.searchSongs(trimmed)
         }
-        // Fallback preserves mid-word substring and non-ASCII/punctuation matching
-        return songDao.searchSongs(trimmed).map { it.toDomain() }
+
+        val canonicalArtistHits = if (normalizedArtistQuery != ArtistNormalizer.UNKNOWN_ARTIST_KEY) {
+            runCatching { artistDao.searchSongsByCanonicalArtist(normalizedArtistQuery) }
+                .getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
+        // Merge preserving original order and deduplicating by stable song ID
+        val merged = LinkedHashMap<Long, Song>(directHits.size + canonicalArtistHits.size)
+        directHits.forEach { merged[it.id] = it.toDomain() }
+        canonicalArtistHits.forEach { merged.putIfAbsent(it.id, it.toDomain()) }
+        return merged.values.take(50).toList()
+    }
+
+    override suspend fun searchArtists(query: String): List<Artist> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val normalized = ArtistNormalizer.toNormalizedKey(trimmed)
+        val effectiveNormalized = if (normalized == ArtistNormalizer.UNKNOWN_ARTIST_KEY) {
+            trimmed.lowercase()
+        } else {
+            normalized
+        }
+        return artistDao.searchArtists(trimmed, effectiveNormalized).map { it.toDomain() }
     }
 
     private fun sanitizeFtsPrefixQuery(raw: String): String = raw
@@ -129,6 +173,10 @@ class SongRepositoryImpl @Inject constructor(
     override suspend fun scanLibrary(): ScanStatus {
         val minSec = userPreferencesRepository.minTrackDurationSec.first()
         return scanner.scanLibrary(minDurationMs = minSec * 1000L)
+    }
+
+    override suspend fun ensureArtistIndexUpToDate() {
+        artistIndexManager.ensureIndexUpToDate()
     }
 }
 

@@ -259,7 +259,7 @@ fun HomeScreen(
             onToggleFavorite = { viewModel.toggleFavorite(song) },
             onAddToPlaylist = { showAddToPlaylistSong = song },
             onGoToAlbum = onGoToAlbum?.let { cb -> { cb(song.albumId) } },
-            onGoToArtist = onGoToArtist?.let { cb -> { cb(song.artistId) } }
+            onGoToArtist = onGoToArtist?.let { cb -> { cb(song.id) } }
         )
     }
 

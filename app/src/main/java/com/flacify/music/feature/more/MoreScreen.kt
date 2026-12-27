@@ -101,6 +101,9 @@ fun MoreScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val auraTheme by viewModel.auraTheme.collectAsStateWithLifecycle()
     val minDuration by viewModel.minTrackDurationSec.collectAsStateWithLifecycle()
+    val downloadArtistImages by viewModel.downloadArtistImagesEnabled.collectAsStateWithLifecycle()
+    val artistImagesWifiOnly by viewModel.artistImagesWifiOnly.collectAsStateWithLifecycle()
+    val imageCredits by viewModel.artistImageCredits.collectAsStateWithLifecycle()
     val songCount by viewModel.songCount.collectAsStateWithLifecycle()
     val albumCount by viewModel.albumCount.collectAsStateWithLifecycle()
     val artistCount by viewModel.artistCount.collectAsStateWithLifecycle()
@@ -108,6 +111,8 @@ fun MoreScreen(
 
     var showPalettePanel by remember { mutableStateOf(false) }
     var showStorageDialog by remember { mutableStateOf(false) }
+    var showImageCreditsDialog by remember { mutableStateOf(false) }
+    var clearingArtistImages by remember { mutableStateOf(false) }
 
     val colors = FlacifyTheme.colors
     val auraTextBrush = FlacifyAura.textBrush(colors.isDark)
@@ -223,6 +228,65 @@ fun MoreScreen(
                 }
             )
             MinimalSettingRow(
+                label = "Download artist images",
+                value = if (downloadArtistImages) "On" else "Off",
+                accentValue = downloadArtistImages,
+                onClick = {
+                    val next = !downloadArtistImages
+                    viewModel.setDownloadArtistImagesEnabled(next)
+                    toast?.show(
+                        if (next) "Artist photo lookups enabled"
+                        else "Online artist lookups disabled"
+                    )
+                }
+            )
+            Text(
+                text = "Find artist photos online and save them on this device. Enabling sends artist names or IDs to MusicBrainz & Wikimedia. Audio files and history are never uploaded.",
+                style = FlacifyTheme.typography.caption.copy(lineHeight = 16.sp),
+                color = colors.tertiaryText,
+                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+            )
+            if (downloadArtistImages) {
+                MinimalSettingRow(
+                    label = "Wi-Fi only downloads",
+                    value = if (artistImagesWifiOnly) "On" else "Off",
+                    accentValue = artistImagesWifiOnly,
+                    onClick = {
+                        val next = !artistImagesWifiOnly
+                        viewModel.setArtistImagesWifiOnly(next)
+                        toast?.show(if (next) "Artist images: Wi-Fi only" else "Artist images: any network")
+                    }
+                )
+            }
+            if (imageCredits.isNotEmpty()) {
+                MinimalSettingRow(
+                    label = "Image credits",
+                    value = "${imageCredits.size} ↗",
+                    onClick = { showImageCreditsDialog = true }
+                )
+            }
+            MinimalSettingRow(
+                label = if (clearingArtistImages) "Clearing artist images…" else "Clear artist images",
+                value = if (clearingArtistImages) "" else "↗",
+                enabled = !clearingArtistImages,
+                onClick = {
+                    clearingArtistImages = true
+                    scope.launch {
+                        val message = try {
+                            viewModel.clearDownloadedArtistImages()
+                            "Downloaded artist images cleared"
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            "Failed"
+                        } finally {
+                            clearingArtistImages = false
+                        }
+                        toast?.show(message)
+                    }
+                }
+            )
+            MinimalSettingRow(
                 label = if (clearingArtwork) "Clearing…" else "Clear cache",
                 value = if (clearingArtwork) "" else "↗",
                 enabled = !clearingArtwork,
@@ -267,6 +331,65 @@ fun MoreScreen(
             onSelectTheme = viewModel::setAuraTheme,
             onSelectMode = viewModel::setThemeMode,
             onDismiss = { showPalettePanel = false }
+        )
+    }
+
+    if (showImageCreditsDialog) {
+        FlacifyGlassDialog(
+            onDismissRequest = { showImageCreditsDialog = false },
+            title = {
+                Text(
+                    text = "Artist image credits",
+                    style = FlacifyTheme.typography.heading2,
+                    color = colors.primaryText
+                )
+            },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(imageCredits, key = { _, c -> c.artistId }) { _, credit ->
+                        Column {
+                            Text(
+                                text = credit.artistName,
+                                style = FlacifyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.primaryText
+                            )
+                            Text(
+                                text = buildString {
+                                    append(credit.source)
+                                    credit.license?.let { append(" · $it") }
+                                    credit.author?.let { append(" · $it") }
+                                },
+                                style = FlacifyTheme.typography.caption,
+                                color = colors.secondaryText
+                            )
+                            credit.pageUrl?.let { url ->
+                                Text(
+                                    text = url,
+                                    style = FlacifyTheme.typography.caption,
+                                    color = colors.tertiaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Box(
+                    modifier = Modifier
+                        .clip(FlacifyTheme.shapes.micro)
+                        .background(colors.accent)
+                        .clickable { showImageCreditsDialog = false }
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Done", color = colors.onAccent, style = FlacifyTheme.typography.primaryButton, maxLines = 1)
+                }
+            }
         )
     }
 

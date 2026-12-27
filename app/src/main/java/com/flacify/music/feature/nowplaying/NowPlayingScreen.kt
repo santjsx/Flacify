@@ -631,7 +631,7 @@ fun NowPlayingScreen(
                     }
                     EditorialMenuCommand(index = "03", title = "Go to artist") {
                         showMoreMenuSheet = false
-                        onGoToArtist(song.artistId)
+                        onGoToArtist(song.id)
                     }
                     EditorialMenuCommand(index = "04", title = "Equalizer") {
                         showMoreMenuSheet = false

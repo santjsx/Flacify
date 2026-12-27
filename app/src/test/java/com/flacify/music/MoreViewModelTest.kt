@@ -1,5 +1,6 @@
 package com.flacify.music
 
+import com.flacify.music.core.data.artist.artwork.ArtistArtworkManager
 import com.flacify.music.core.data.repository.SongRepository
 import com.flacify.music.core.data.repository.ThemeMode
 import com.flacify.music.core.data.repository.UserPreferencesRepository
@@ -25,6 +26,7 @@ class MoreViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val songRepository: SongRepository = mockk(relaxed = true)
     private val userPreferencesRepository: UserPreferencesRepository = mockk(relaxed = true)
+    private val artistArtworkManager: ArtistArtworkManager = mockk(relaxed = true)
 
     @Before
     fun setUp() {
@@ -34,6 +36,9 @@ class MoreViewModelTest {
         coEvery { songRepository.getArtistCount() } returns flowOf(30)
         coEvery { userPreferencesRepository.themeMode } returns flowOf(ThemeMode.SYSTEM)
         coEvery { userPreferencesRepository.minTrackDurationSec } returns flowOf(15)
+        coEvery { userPreferencesRepository.downloadArtistImagesEnabled } returns flowOf(false)
+        coEvery { userPreferencesRepository.artistImagesWifiOnly } returns flowOf(true)
+        coEvery { artistArtworkManager.imageCredits } returns flowOf(emptyList())
     }
 
     @After
@@ -43,7 +48,7 @@ class MoreViewModelTest {
 
     @Test
     fun themeMode_updatesSuccessfully() = runTest(testDispatcher) {
-        val viewModel = MoreViewModel(songRepository, userPreferencesRepository)
+        val viewModel = MoreViewModel(songRepository, userPreferencesRepository, artistArtworkManager)
         viewModel.setThemeMode(ThemeMode.DARK)
         advanceUntilIdle()
 
@@ -52,10 +57,20 @@ class MoreViewModelTest {
 
     @Test
     fun minTrackDuration_updatesSuccessfully() = runTest(testDispatcher) {
-        val viewModel = MoreViewModel(songRepository, userPreferencesRepository)
+        val viewModel = MoreViewModel(songRepository, userPreferencesRepository, artistArtworkManager)
         viewModel.setMinTrackDurationSec(30)
         advanceUntilIdle()
 
         coVerify { userPreferencesRepository.setMinTrackDurationSec(30) }
+    }
+
+    @Test
+    fun disablingArtistImagesCancelsOutstandingDownloads() = runTest(testDispatcher) {
+        val viewModel = MoreViewModel(songRepository, userPreferencesRepository, artistArtworkManager)
+        viewModel.setDownloadArtistImagesEnabled(false)
+        advanceUntilIdle()
+
+        coVerify { artistArtworkManager.cancelAllActiveDownloads() }
+        coVerify { userPreferencesRepository.setDownloadArtistImagesEnabled(false) }
     }
 }

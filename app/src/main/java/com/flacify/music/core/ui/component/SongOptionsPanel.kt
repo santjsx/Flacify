@@ -180,7 +180,7 @@ fun SongOptionsPanel(
                         onGoToAlbum()
                     }
                 }
-                if (onGoToArtist != null && song.artistId > 0L) {
+                if (onGoToArtist != null) {
                     OptionActionRow(label = "Go to artist", trailing = "↗") {
                         onDismiss()
                         onGoToArtist()
