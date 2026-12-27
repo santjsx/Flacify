@@ -79,6 +79,10 @@ fun MoreScreen(
     scanStatus: ScanStatus = ScanStatus.Idle,
     onEqualizerClick: () -> Unit = {},
     onSleepTimerClick: () -> Unit = {},
+    isCheckingUpdate: Boolean = false,
+    betaChannel: Boolean = false,
+    onCheckForUpdatesClick: () -> Unit = {},
+    onToggleBetaChannel: () -> Unit = {},
     hasActiveTrack: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -187,10 +191,27 @@ fun MoreScreen(
             )
         }
 
+        // 04 / UPDATES
+        item {
+            Spacer(modifier = Modifier.height(28.dp))
+            SettingSectionHeader(label = "04 / UPDATES")
+            MinimalSettingRow(
+                label = "Check for updates",
+                value = if (isCheckingUpdate) "Checking" else "↗",
+                enabled = !isCheckingUpdate,
+                onClick = onCheckForUpdatesClick
+            )
+            MinimalSettingRow(
+                label = "Beta channel",
+                value = if (betaChannel) "On" else "Off",
+                onClick = onToggleBetaChannel
+            )
+        }
+
         item {
             Spacer(modifier = Modifier.height(36.dp))
             Text(
-                text = "flacify ${BuildConfig.VERSION_NAME}  ·  offline",
+                text = "flacify ${BuildConfig.VERSION_NAME}",
                 style = FlacifyTheme.typography.playbackTimestamp,
                 color = colors.tertiaryText
             )

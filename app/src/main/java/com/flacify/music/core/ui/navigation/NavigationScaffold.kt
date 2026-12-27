@@ -47,9 +47,12 @@ import com.flacify.music.core.designsystem.icon.FlacifyIcons
 import com.flacify.music.core.designsystem.theme.FlacifyAuraBackdrop
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.ui.component.FlacifyToastHost
+import com.flacify.music.core.ui.component.FlacifyToastState
 import com.flacify.music.core.ui.component.LocalFlacifyToast
 import com.flacify.music.core.ui.component.UnifiedFloatingDock
-import com.flacify.music.core.ui.component.FlacifyToastState
+import com.flacify.music.core.update.OtaUpdateManager
+import com.flacify.music.core.update.UpdateState
+import com.flacify.music.feature.update.UpdatePanel
 import com.flacify.music.feature.equalizer.EqualizerSheet
 import com.flacify.music.feature.favorites.FavoritesSheet
 import com.flacify.music.feature.home.HomeScreen
@@ -80,6 +83,7 @@ fun NavigationScaffold(
     playlistRepository: PlaylistRepository,
     sleepTimerManager: SleepTimerManager,
     equalizerController: EqualizerController,
+    otaUpdateManager: OtaUpdateManager,
     modifier: Modifier = Modifier
 ) {
     val destinationStack = remember { mutableStateListOf(NavigationDestination.HOME) }
@@ -149,6 +153,23 @@ fun NavigationScaffold(
             else -> null
         }
         if (message != null) toastState.show(message)
+    }
+
+    val updateState by otaUpdateManager.state.collectAsStateWithLifecycle()
+    val betaChannel by otaUpdateManager.betaChannel.collectAsStateWithLifecycle(initialValue = false)
+    val isCheckingUpdate = updateState is UpdateState.Checking
+    LaunchedEffect(updateState) {
+        when (val st = updateState) {
+            is UpdateState.UpToDate -> {
+                toastState.show("You're up to date (v${st.currentVersion})")
+                otaUpdateManager.dismiss()
+            }
+            is UpdateState.Error -> if (st.isManualCheck && st.release == null) {
+                toastState.show(st.message)
+                otaUpdateManager.dismiss()
+            }
+            else -> Unit
+        }
     }
 
     fun browseSongs() {
@@ -241,6 +262,10 @@ fun NavigationScaffold(
                             onRescanClick = { homeViewModel.scanLibrary() },
                             onEqualizerClick = { isMoreEqualizerOpen = true },
                             onSleepTimerClick = { isMoreSleepTimerOpen = true },
+                            isCheckingUpdate = isCheckingUpdate,
+                            betaChannel = betaChannel,
+                            onCheckForUpdatesClick = { otaUpdateManager.checkForUpdates(manual = true) },
+                            onToggleBetaChannel = { otaUpdateManager.setBetaChannel(!betaChannel) },
                             hasActiveTrack = (currentSong != null)
                         )
                     }
@@ -350,6 +375,29 @@ fun NavigationScaffold(
                 playbackRepository = playbackRepository,
                 onBrowseSongs = ::browseSongs,
                 onDismiss = { isPlaylistsOpen = false }
+            )
+        }
+
+        // Global full-canvas OTA update overlay
+        val showUpdatePanel = when (val st = updateState) {
+            is UpdateState.UpdateAvailable,
+            is UpdateState.Downloading,
+            is UpdateState.Verifying,
+            is UpdateState.PermissionRequired,
+            is UpdateState.ReadyToInstall -> true
+            is UpdateState.Error -> st.release != null
+            else -> false
+        }
+        if (showUpdatePanel) {
+            UpdatePanel(
+                state = updateState,
+                onStartDownload = otaUpdateManager::startDownload,
+                onCancelDownload = otaUpdateManager::cancelDownload,
+                onInstall = { otaUpdateManager.installUpdate(context) },
+                onSnooze = otaUpdateManager::snooze,
+                onSkip = otaUpdateManager::skipVersion,
+                onRetryCheck = { otaUpdateManager.checkForUpdates(manual = true) },
+                onDismiss = otaUpdateManager::dismiss
             )
         }
 

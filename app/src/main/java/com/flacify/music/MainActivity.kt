@@ -28,6 +28,7 @@ import com.flacify.music.core.data.repository.ThemeMode
 import com.flacify.music.core.data.repository.UserPreferencesRepository
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.ui.navigation.NavigationScaffold
+import com.flacify.music.core.update.OtaUpdateManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -54,6 +55,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
 
+    @Inject
+    lateinit var otaUpdateManager: OtaUpdateManager
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -73,6 +77,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         requestRequiredPermissions()
+        otaUpdateManager.cleanupStaleFiles()
+        otaUpdateManager.checkForUpdates(manual = false)
 
         setContent {
             val themeMode by userPreferencesRepository.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
@@ -114,10 +120,16 @@ class MainActivity : ComponentActivity() {
                     playlistRepository = playlistRepository,
                     sleepTimerManager = sleepTimerManager,
                     equalizerController = equalizerController,
+                    otaUpdateManager = otaUpdateManager,
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        otaUpdateManager.onAppResumed(this)
     }
 
     private fun requestRequiredPermissions() {
