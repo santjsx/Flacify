@@ -554,18 +554,10 @@ button {
 .hero-title {
   font-size: clamp(2.35rem, 1.5rem + 4.2vw, 5.25rem);
   font-weight: 600;
-  line-height: 1.01;
-  letter-spacing: -0.042em;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
   text-wrap: balance;
-}
-
-.hero-line {
-  display: block;
-}
-
-.hero-title-accent {
-  color: var(--accent);
-  transition: color var(--dur-theme) var(--ease-out);
+  max-width: 11ch;
 }
 
 .hero-lede {
@@ -658,12 +650,8 @@ button {
     }
   }
 
-  .hero-line {
+  .hero-title {
     animation: settle-up 340ms var(--ease-out) both;
-  }
-
-  .hero-line--second {
-    animation-delay: 45ms;
   }
 
   .hero-lede {
