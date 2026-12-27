@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -46,7 +46,10 @@ import com.flacify.music.core.data.scanner.ScanStatus
 import com.flacify.music.core.designsystem.icon.FlacifyIcons
 import com.flacify.music.core.designsystem.theme.FlacifyAuraBackdrop
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
+import com.flacify.music.core.ui.component.FlacifyToastHost
+import com.flacify.music.core.ui.component.LocalFlacifyToast
 import com.flacify.music.core.ui.component.UnifiedFloatingDock
+import com.flacify.music.core.ui.component.FlacifyToastState
 import com.flacify.music.feature.equalizer.EqualizerSheet
 import com.flacify.music.feature.favorites.FavoritesSheet
 import com.flacify.music.feature.home.HomeScreen
@@ -101,6 +104,7 @@ fun NavigationScaffold(
     val hasAnyOverlayOpen = isNowPlayingOpen || isMoreSleepTimerOpen || isMoreEqualizerOpen || isFavoritesOpen || isPlaylistsOpen
 
     val context = LocalContext.current
+    val toastState = remember { FlacifyToastState() }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
 
     // Hierarchical Back Handling
@@ -121,7 +125,7 @@ fun NavigationScaffold(
             context.findActivity()?.finish()
         } else {
             lastBackPressTime = currentTime
-            Toast.makeText(context.applicationContext, "Press back again to exit", Toast.LENGTH_SHORT).show()
+            toastState.show("Press back again to exit")
         }
     }
 
@@ -144,7 +148,7 @@ fun NavigationScaffold(
             is ScanStatus.Error -> result.message
             else -> null
         }
-        if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        if (message != null) toastState.show(message)
     }
 
     fun browseSongs() {
@@ -157,6 +161,7 @@ fun NavigationScaffold(
         navigateTo(NavigationDestination.LIBRARY)
     }
 
+    CompositionLocalProvider(LocalFlacifyToast provides toastState) {
     Box(modifier = modifier.fillMaxSize().background(FlacifyTheme.colors.background)) {
         FlacifyAuraBackdrop()
         Column(
@@ -196,6 +201,26 @@ fun NavigationScaffold(
                                 libraryViewModel.selectArtist(null)
                                 libraryViewModel.selectPlaylist(null)
                                 navigateTo(NavigationDestination.LIBRARY)
+                            },
+                            onGoToAlbum = { albumId ->
+                                val album = libraryViewModel.albums.value.find { it.id == albumId }
+                                if (album != null) {
+                                    libraryViewModel.selectTab(LibraryTab.ALBUMS)
+                                    libraryViewModel.selectArtist(null)
+                                    libraryViewModel.selectPlaylist(null)
+                                    libraryViewModel.selectAlbum(album)
+                                    navigateTo(NavigationDestination.LIBRARY)
+                                }
+                            },
+                            onGoToArtist = { artistId ->
+                                val artist = libraryViewModel.artists.value.find { it.id == artistId }
+                                if (artist != null) {
+                                    libraryViewModel.selectTab(LibraryTab.ARTISTS)
+                                    libraryViewModel.selectAlbum(null)
+                                    libraryViewModel.selectPlaylist(null)
+                                    libraryViewModel.selectArtist(artist)
+                                    navigateTo(NavigationDestination.LIBRARY)
+                                }
                             }
                         )
                         NavigationDestination.LIBRARY -> LibraryScreen(
@@ -327,6 +352,14 @@ fun NavigationScaffold(
                 onDismiss = { isPlaylistsOpen = false }
             )
         }
+
+        // Editorial in-app toast anchored cleanly above the floating dock
+        FlacifyToastHost(
+            state = toastState,
+            hasActiveTrack = (currentSong != null),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
     }
 }
 

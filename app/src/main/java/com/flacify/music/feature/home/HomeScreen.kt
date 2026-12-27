@@ -1,6 +1,5 @@
 package com.flacify.music.feature.home
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -41,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,7 +51,7 @@ import com.flacify.music.core.designsystem.icon.FlacifyIcons
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.designsystem.theme.bounceClick
 import com.flacify.music.core.model.Song
-import com.flacify.music.core.ui.component.FlacifyGlassSheet
+import com.flacify.music.core.ui.component.SongOptionsPanel
 import com.flacify.music.core.ui.component.SongRow
 import com.flacify.music.core.ui.component.rememberFloatingDockBottomClearance
 import com.flacify.music.core.ui.state.FlacifyEmptyStateLayout
@@ -72,9 +70,10 @@ fun HomeScreen(
     onNavigateToSongs: () -> Unit = {},
     onNavigateToAlbums: () -> Unit = {},
     onNavigateToArtists: () -> Unit = {},
+    onGoToAlbum: ((Long) -> Unit)? = null,
+    onGoToArtist: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val songCount by viewModel.songCount.collectAsStateWithLifecycle()
     val albumCount by viewModel.albumCount.collectAsStateWithLifecycle()
     val artistCount by viewModel.artistCount.collectAsStateWithLifecycle()
@@ -249,41 +248,19 @@ fun HomeScreen(
         }
     }
 
-    // Minimal Song Options Sheet
+    // Full-canvas Swiss Song Options overlay
     selectedSongForOptions?.let { song ->
-        FlacifyGlassSheet(onDismissRequest = { selectedSongForOptions = null }) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = song.title,
-                    style = FlacifyTheme.typography.heading2,
-                    color = colors.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = song.artistName,
-                    style = FlacifyTheme.typography.caption,
-                    color = colors.secondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-                HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-                SheetTextAction("Play next") {
-                    viewModel.playNext(song)
-                    selectedSongForOptions = null
-                    Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-                }
-                SheetTextAction(if (song.isFavorite) "Remove favorite" else "Favorite") {
-                    viewModel.toggleFavorite(song)
-                    selectedSongForOptions = null
-                }
-                SheetTextAction("Add to playlist") {
-                    selectedSongForOptions = null
-                    showAddToPlaylistSong = song
-                }
-            }
-        }
+        SongOptionsPanel(
+            song = song,
+            onDismiss = { selectedSongForOptions = null },
+            onPlayNow = { viewModel.playSong(song, recentlyAdded) },
+            onPlayNext = { viewModel.playNext(song) },
+            onAddToQueue = { viewModel.addToQueue(song) },
+            onToggleFavorite = { viewModel.toggleFavorite(song) },
+            onAddToPlaylist = { showAddToPlaylistSong = song },
+            onGoToAlbum = onGoToAlbum?.let { cb -> { cb(song.albumId) } },
+            onGoToArtist = onGoToArtist?.let { cb -> { cb(song.artistId) } }
+        )
     }
 
     showAddToPlaylistSong?.let { song ->
@@ -458,27 +435,5 @@ private fun EditorialIndexLink(
             thickness = 0.5.dp,
             color = FlacifyTheme.colors.divider
         )
-    }
-}
-
-@Composable
-private fun SheetTextAction(title: String, onClick: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(onClick = onClick)
-                .padding(vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = FlacifyTheme.typography.bodyLarge.copy(fontSize = 16.5.sp),
-                color = FlacifyTheme.colors.primaryText,
-                maxLines = 1
-            )
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = FlacifyTheme.colors.divider)
     }
 }

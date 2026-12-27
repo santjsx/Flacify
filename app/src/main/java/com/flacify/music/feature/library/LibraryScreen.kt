@@ -72,9 +72,10 @@ import com.flacify.music.core.model.Playlist
 import com.flacify.music.core.model.Song
 import com.flacify.music.core.model.SortOption
 import com.flacify.music.core.ui.component.ConfirmRemovalDialog
+import com.flacify.music.core.ui.component.FlacifyAuraPanel
 import com.flacify.music.core.ui.component.FlacifyGlassDropdownMenu
 import com.flacify.music.core.ui.component.FlacifyGlassMenuItem
-import com.flacify.music.core.ui.component.FlacifyGlassSheet
+import com.flacify.music.core.ui.component.SongOptionsPanel
 import com.flacify.music.core.ui.component.SongRow
 import com.flacify.music.core.ui.component.rememberFloatingDockBottomClearance
 import com.flacify.music.core.ui.state.FlacifyEmptyStateLayout
@@ -603,27 +604,38 @@ fun LibraryScreen(
         }
     }
 
-    // Playlist Detail Sheet
+    // Full-canvas Playlist Detail overlay
     selectedPlaylist?.let { playlist ->
-        FlacifyGlassSheet(onDismissRequest = { viewModel.selectPlaylist(null) }) {
-            DetailTracklistSheet(
-                title = playlist.name,
-                subtitle = "${selectedPlaylistSongs.size} tracks",
-                artworkUri = null,
-                songs = selectedPlaylistSongs,
-                currentSong = currentSong,
-                isPlaying = isPlaying,
-                emptyText = "Empty playlist.",
-                onPlayAll = { viewModel.playQueue(selectedPlaylistSongs, 0) },
-                onShuffle = { viewModel.playQueue(selectedPlaylistSongs.shuffled(), 0) },
-                onSongClick = { viewModel.playSong(it, selectedPlaylistSongs) },
-                onSongMoreClick = { selectedSongForOptions = it },
-                onBrowseSongs = {
-                    viewModel.selectPlaylist(null)
-                    viewModel.selectTab(LibraryTab.SONGS)
-                },
-                onDeletePlaylist = { showDeletePlaylistConfirm = true }
-            )
+        FlacifyAuraPanel(
+            indexLabel = "COLLECTION",
+            onDismiss = { viewModel.selectPlaylist(null) },
+            trailingActionLabel = "Delete",
+            onTrailingAction = { showDeletePlaylistConfirm = true }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp)
+            ) {
+                DetailTracklistSheet(
+                    title = playlist.name,
+                    subtitle = "${selectedPlaylistSongs.size} tracks",
+                    artworkUri = null,
+                    songs = selectedPlaylistSongs,
+                    currentSong = currentSong,
+                    isPlaying = isPlaying,
+                    emptyText = "Empty playlist.",
+                    onPlayAll = { viewModel.playQueue(selectedPlaylistSongs, 0) },
+                    onShuffle = { viewModel.playQueue(selectedPlaylistSongs.shuffled(), 0) },
+                    onSongClick = { viewModel.playSong(it, selectedPlaylistSongs) },
+                    onSongMoreClick = { selectedSongForOptions = it },
+                    onBrowseSongs = {
+                        viewModel.selectPlaylist(null)
+                        viewModel.selectTab(LibraryTab.SONGS)
+                    },
+                    onDeletePlaylist = null
+                )
+            }
         }
     }
 
@@ -641,46 +653,49 @@ fun LibraryScreen(
         )
     }
 
-    // Minimal Song Options Sheet
+    // Full-canvas Swiss Song Options overlay
     selectedSongForOptions?.let { song ->
-        FlacifyGlassSheet(onDismissRequest = { selectedSongForOptions = null }) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = song.title,
-                    style = FlacifyTheme.typography.heading2,
-                    color = colors.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = song.artistName,
-                    style = FlacifyTheme.typography.caption,
-                    color = colors.secondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-                HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
-                LibrarySheetAction("Play next") {
-                    viewModel.playNext(song)
-                    selectedSongForOptions = null
+        val activePlaylist = selectedPlaylist
+        SongOptionsPanel(
+            song = song,
+            onDismiss = { selectedSongForOptions = null },
+            onPlayNow = {
+                val contextQueue = when {
+                    activePlaylist != null -> selectedPlaylistSongs
+                    selectedAlbum != null -> selectedAlbumSongs
+                    selectedArtist != null -> selectedArtistSongs
+                    else -> pagedSongs.itemSnapshotList.items
                 }
-                LibrarySheetAction(if (song.isFavorite) "Remove favorite" else "Favorite") {
-                    viewModel.toggleFavorite(song)
-                    selectedSongForOptions = null
-                }
-                LibrarySheetAction("Add to playlist") {
-                    selectedSongForOptions = null
-                    showAddToPlaylistSong = song
-                }
-                if (selectedPlaylist != null) {
-                    LibrarySheetAction("Remove from playlist", isDestructive = true) {
-                        songToRemove = song
-                        selectedSongForOptions = null
+                viewModel.playSong(song, contextQueue)
+            },
+            onPlayNext = { viewModel.playNext(song) },
+            onAddToQueue = { viewModel.addToQueue(song) },
+            onToggleFavorite = { viewModel.toggleFavorite(song) },
+            onAddToPlaylist = { showAddToPlaylistSong = song },
+            onGoToAlbum = if (selectedAlbum?.id != song.albumId && song.albumId > 0L) {
+                {
+                    albums.find { it.id == song.albumId }?.let { album ->
+                        viewModel.selectPlaylist(null)
+                        viewModel.selectArtist(null)
+                        viewModel.selectTab(LibraryTab.ALBUMS)
+                        viewModel.selectAlbum(album)
                     }
                 }
-            }
-        }
+            } else null,
+            onGoToArtist = if (selectedArtist?.id != song.artistId && song.artistId > 0L) {
+                {
+                    artists.find { it.id == song.artistId }?.let { artist ->
+                        viewModel.selectPlaylist(null)
+                        viewModel.selectAlbum(null)
+                        viewModel.selectTab(LibraryTab.ARTISTS)
+                        viewModel.selectArtist(artist)
+                    }
+                }
+            } else null,
+            onRemoveFromPlaylist = if (activePlaylist != null) {
+                { songToRemove = song }
+            } else null
+        )
     }
 
     songToRemove?.let { song ->

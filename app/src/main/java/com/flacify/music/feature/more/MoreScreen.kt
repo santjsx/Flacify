@@ -1,6 +1,5 @@
 package com.flacify.music.feature.more
 
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -61,6 +60,7 @@ import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.designsystem.theme.LocalReducedMotion
 import com.flacify.music.core.ui.component.FlacifyAuraPanel
 import com.flacify.music.core.ui.component.FlacifyGlassDialog
+import com.flacify.music.core.ui.component.LocalFlacifyToast
 import com.flacify.music.core.ui.component.rememberFloatingDockBottomClearance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -83,6 +83,7 @@ fun MoreScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val toast = LocalFlacifyToast.current
     val scope = rememberCoroutineScope()
     var clearingArtwork by remember { mutableStateOf(false) }
 
@@ -180,7 +181,7 @@ fun MoreScreen(
                         } finally {
                             clearingArtwork = false
                         }
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        toast?.show(message)
                     }
                 }
             )

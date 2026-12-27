@@ -1,6 +1,5 @@
 package com.flacify.music.feature.playlists
 
-import android.widget.Toast
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -14,11 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.ui.component.FlacifyGlassDialog
 import com.flacify.music.core.ui.component.FlacifyGlassTextField
+import com.flacify.music.core.ui.component.LocalFlacifyToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -33,7 +32,7 @@ fun NewPlaylistDialog(
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val toast = LocalFlacifyToast.current
     val colors = FlacifyTheme.colors
 
     fun submit() {
@@ -47,8 +46,8 @@ fun NewPlaylistDialog(
         scope.launch {
             try {
                 onCreate(title)
-                Toast.makeText(context, "Created “$title”", Toast.LENGTH_SHORT).show()
                 onCreated()
+                toast?.show("Created “$title”")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

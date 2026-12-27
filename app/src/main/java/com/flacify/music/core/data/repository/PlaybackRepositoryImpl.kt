@@ -333,6 +333,35 @@ class PlaybackRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun playNext(song: Song) {
+        val controller = mediaController
+        val currentQueue = _queue.value.toMutableList()
+        if (currentQueue.isEmpty() || controller == null || controller.mediaItemCount == 0) {
+            playSong(song)
+            return
+        }
+        val currentIndex = controller.currentMediaItemIndex
+            .takeIf { it in currentQueue.indices }
+            ?: _currentSong.value?.let { active -> currentQueue.indexOfFirst { it.id == active.id } }
+            ?: -1
+        val insertIndex = (currentIndex + 1).coerceIn(0, currentQueue.size)
+        currentQueue.add(insertIndex, song)
+        _queue.value = currentQueue
+        controller.addMediaItem(insertIndex.coerceIn(0, controller.mediaItemCount), song.toMediaItem())
+    }
+
+    override fun addToQueue(song: Song) {
+        val controller = mediaController
+        val currentQueue = _queue.value.toMutableList()
+        if (currentQueue.isEmpty() || controller == null || controller.mediaItemCount == 0) {
+            playSong(song)
+            return
+        }
+        currentQueue.add(song)
+        _queue.value = currentQueue
+        controller.addMediaItem(song.toMediaItem())
+    }
+
     override fun clearQueue() {
         _queue.value = emptyList()
         mediaController?.clearMediaItems()

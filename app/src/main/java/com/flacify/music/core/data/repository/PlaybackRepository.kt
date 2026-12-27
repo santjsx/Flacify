@@ -27,6 +27,8 @@ interface PlaybackRepository {
     fun toggleShuffleMode()
     fun removeFromQueue(index: Int)
     fun moveQueueItem(fromIndex: Int, toIndex: Int)
+    fun playNext(song: Song)
+    fun addToQueue(song: Song)
     fun clearQueue()
     fun updateFavoriteStatus(songId: Long, isFavorite: Boolean)
 }

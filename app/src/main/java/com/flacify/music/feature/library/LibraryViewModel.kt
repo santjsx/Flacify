@@ -211,17 +211,11 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun playNext(song: Song) {
-        val currentQueue = playbackRepository.queue.value.toMutableList()
-        val current = playbackRepository.currentSong.value
-        val currentIndex = if (current != null) currentQueue.indexOfFirst { it.id == current.id } else -1
-        if (currentIndex >= 0 && currentIndex < currentQueue.size) {
-            currentQueue.add(currentIndex + 1, song)
-        } else {
-            currentQueue.add(song)
-        }
-        if (current == null) {
-            playbackRepository.playSong(song, currentQueue)
-        }
+        playbackRepository.playNext(song)
+    }
+
+    fun addToQueue(song: Song) {
+        playbackRepository.addToQueue(song)
     }
 }
 
