@@ -357,9 +357,9 @@ button {
 }
 
 .device-frame {
-  width: min(100%, 20.5rem);
+  width: min(100%, 16rem);
   aspect-ratio: 576 / 1280;
-  border-radius: 26px;
+  border-radius: 24px;
   overflow: hidden;
   border: 1px solid rgb(17 17 16 / 0.16);
   background-color: var(--surface);
@@ -373,7 +373,7 @@ button {
 }
 
 .device-frame--showcase {
-  width: min(100%, 19.5rem);
+  width: 100%;
 }
 
 /* Shared section structure */
@@ -525,7 +525,7 @@ button {
 
 .panel-stack {
   display: grid;
-  width: min(100%, 19.5rem);
+  width: min(100%, 16rem);
   aspect-ratio: 576 / 1280;
 }
 
@@ -707,7 +707,7 @@ button {
   }
 
   .device-frame {
-    width: min(100%, 20.5rem);
+    width: min(100%, 17rem, max(12.5rem, calc((100svh - 11rem) * 0.45)));
   }
 
   .showcase-layout {
@@ -725,9 +725,12 @@ button {
     justify-content: flex-end;
   }
 
-  .panel-stack,
+  .panel-stack {
+    width: min(100%, 17rem, max(12.5rem, calc((100svh - 11rem) * 0.45)));
+  }
+
   .device-frame--showcase {
-    width: min(100%, 21.5rem);
+    width: 100%;
   }
 
   .screen-tablist {
