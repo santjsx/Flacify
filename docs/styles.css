@@ -1110,7 +1110,7 @@ button {
 /* Footer with restrained editorial wordmark anchor */
 .site-footer {
   border-block-start: 1px solid var(--rule);
-  padding-block: var(--space-6) var(--space-4);
+  padding-block: var(--space-6) var(--space-5);
 }
 
 .footer-top {
@@ -1143,8 +1143,8 @@ button {
 
 .footer-wordmark-wrap {
   margin-block-start: clamp(2rem, 1.5rem + 2.5vw, 3.5rem);
-  overflow: hidden;
-  line-height: 0.88;
+  line-height: 1.15;
+  padding-block-end: 0.08em;
 }
 
 .footer-wordmark {
