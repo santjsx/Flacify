@@ -137,16 +137,21 @@
     }
   }
 
-  // 5. Copy SHA-256 checksum with locked button footprint
+  // 5. Copy SHA-256 checksum with locked button footprint & explicit error state
   const copyBtn = document.querySelector('[data-copy-checksum]');
   if (copyBtn) {
     let timer = 0;
+    const idleLabel = copyBtn.querySelector('.copy-state--idle')?.textContent || 'Copy checksum';
     copyBtn.addEventListener('click', async () => {
       const hash = copyBtn.getAttribute('data-copy-checksum') || '';
       if (!hash) return;
+      copyBtn.classList.remove('is-copied', 'is-error');
+      window.clearTimeout(timer);
       try {
+        let copied = false;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(hash);
+          copied = true;
         } else {
           const area = document.createElement('textarea');
           area.value = hash;
@@ -155,14 +160,23 @@
           area.style.opacity = '0';
           document.body.appendChild(area);
           area.select();
-          document.execCommand('copy');
+          copied = document.execCommand('copy');
           area.remove();
         }
+        if (!copied) throw new Error('Clipboard unavailable');
         copyBtn.classList.add('is-copied');
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => copyBtn.classList.remove('is-copied'), 2000);
+        copyBtn.setAttribute('aria-label', 'Copied SHA-256 checksum');
+        timer = window.setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          copyBtn.setAttribute('aria-label', idleLabel);
+        }, 2000);
       } catch {
-        // Ignore clipboard errors
+        copyBtn.classList.add('is-error');
+        copyBtn.setAttribute('aria-label', `Copy failed. SHA-256: ${hash}`);
+        timer = window.setTimeout(() => {
+          copyBtn.classList.remove('is-error');
+          copyBtn.setAttribute('aria-label', idleLabel);
+        }, 2500);
       }
     });
   }
