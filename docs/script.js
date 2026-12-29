@@ -4,52 +4,88 @@
   const SCHEME_KEY = 'flacify-scheme';
   const AURA_KEY = 'flacify-aura';
 
-  // 1. Two-state Paper / OLED theme toggle synced to <meta name="color-scheme">
+  // 1. OLED Dark / Warm Paper theme toggle synced to html[data-theme] & <meta name="color-scheme">
+  const root = document.documentElement;
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   const themeToggle = document.querySelector('[data-theme-toggle]');
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
   function getRenderedScheme() {
-    const content = schemeMeta ? schemeMeta.getAttribute('content') : 'light dark';
-    if (content === 'dark' || content === 'light') return content;
+    const attr = root.getAttribute('data-theme');
+    if (attr === 'dark' || attr === 'light') return attr;
     return darkMedia.matches ? 'dark' : 'light';
   }
 
   function applyScheme(value) {
-    if (!schemeMeta) return;
-    schemeMeta.setAttribute('content', value || 'light dark');
+    if (value === 'dark' || value === 'light') {
+      root.setAttribute('data-theme', value);
+      if (schemeMeta) schemeMeta.setAttribute('content', value);
+    } else {
+      root.removeAttribute('data-theme');
+      if (schemeMeta) schemeMeta.setAttribute('content', 'light dark');
+    }
+    if (themeToggle) {
+      const next = getRenderedScheme() === 'dark' ? 'Switch to Warm Paper light theme' : 'Switch to OLED dark theme';
+      themeToggle.setAttribute('aria-label', next);
+      themeToggle.setAttribute('title', next);
+    }
   }
 
-  if (themeToggle && schemeMeta) {
+  // Ensure initial label/state matches rendered theme
+  applyScheme(root.getAttribute('data-theme'));
+
+  if (themeToggle) {
     themeToggle.addEventListener('click', () => {
       const target = getRenderedScheme() === 'dark' ? 'light' : 'dark';
-      const system = darkMedia.matches ? 'dark' : 'light';
+      applyScheme(target);
       try {
-        if (target === system) {
-          localStorage.removeItem(SCHEME_KEY);
-          applyScheme('light dark');
-        } else {
-          localStorage.setItem(SCHEME_KEY, target);
-          applyScheme(target);
-        }
+        localStorage.setItem(SCHEME_KEY, target);
       } catch {
-        applyScheme(target === system ? 'light dark' : target);
+        // Ignore storage restrictions in sandboxed previews
+      }
+    });
+
+    darkMedia.addEventListener('change', () => {
+      if (!root.getAttribute('data-theme')) {
+        applyScheme(null);
       }
     });
 
     window.addEventListener('storage', (event) => {
       if (event.key === SCHEME_KEY) {
-        applyScheme(event.newValue === 'dark' || event.newValue === 'light' ? event.newValue : 'light dark');
+        applyScheme(event.newValue === 'dark' || event.newValue === 'light' ? event.newValue : null);
       }
     });
   }
 
-  // 2. Compact header Download link appears only after hero CTA scrolls out of view
+  // 2. Passive GPU scroll-progress hairline
+  const progressBar = document.querySelector('[data-scroll-progress]');
+  if (progressBar) {
+    let ticking = false;
+    const updateProgress = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      ticking = false;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateProgress);
+        }
+      },
+      { passive: true }
+    );
+    updateProgress();
+  }
+
+  // 3. Header Download button appears after hero CTA leaves viewport
   const heroCta = document.getElementById('hero-cta');
   const headerDownload = document.querySelector('[data-header-download]');
-
   if (heroCta && headerDownload && 'IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
+    const ctaObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         const show = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
@@ -59,13 +95,52 @@
       },
       { threshold: 0 }
     );
-    observer.observe(heroCta);
+    ctaObserver.observe(heroCta);
   }
 
-  // 3. Copy SHA-256 checksum with fixed-footprint state swap
+  // 4. Staggered, reduced-motion-safe scroll reveals (with viewport & failsafe fallback)
+  const revealEls = Array.from(document.querySelectorAll('.reveal'));
+  if (revealEls.length > 0) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !('IntersectionObserver' in window)) {
+      revealEls.forEach((el) => el.classList.add('is-inview'));
+    } else {
+      root.classList.add('has-reveal');
+      const revealVisible = () => {
+        const vh = window.innerHeight || document.documentElement.clientHeight || 900;
+        revealEls.forEach((el) => {
+          if (el.classList.contains('is-inview')) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.top < vh + 60) {
+            el.classList.add('is-inview');
+          }
+        });
+      };
+      const revealObserver = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
+              entry.target.classList.add('is-inview');
+              obs.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.01, rootMargin: '0px 0px 80px 0px' }
+      );
+      revealEls.forEach((el) => revealObserver.observe(el));
+      revealVisible();
+      window.addEventListener('scroll', revealVisible, { passive: true });
+      // Never leave sections hidden if an iframe/WebView throttles observers
+      window.setTimeout(() => {
+        revealEls.forEach((el) => el.classList.add('is-inview'));
+      }, 900);
+    }
+  }
+
+  // 5. Copy SHA-256 checksum with locked button footprint
   const copyBtn = document.querySelector('[data-copy-checksum]');
   if (copyBtn) {
-    let copyTimer = 0;
+    let timer = 0;
     copyBtn.addEventListener('click', async () => {
       const hash = copyBtn.getAttribute('data-copy-checksum') || '';
       if (!hash) return;
@@ -84,15 +159,15 @@
           area.remove();
         }
         copyBtn.classList.add('is-copied');
-        window.clearTimeout(copyTimer);
-        copyTimer = window.setTimeout(() => copyBtn.classList.remove('is-copied'), 1800);
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => copyBtn.classList.remove('is-copied'), 2000);
       } catch {
-        // Ignore clipboard denials silently
+        // Ignore clipboard errors
       }
     });
   }
 
-  // 4. Interactive 10-bar Aura Palette Keyboard (mirrors FlacifyAura.kt)
+  // 6. Interactive 10-bar Aura Palette Keyboard
   const auraPicker = document.querySelector('[data-aura-picker]');
   if (auraPicker) {
     const keys = Array.from(auraPicker.querySelectorAll('[data-aura-choice]'));
@@ -107,9 +182,7 @@
         k.setAttribute('aria-checked', active ? 'true' : 'false');
         k.setAttribute('tabindex', active ? '0' : '-1');
       });
-      if (labelEl) {
-        labelEl.textContent = match.getAttribute('data-label') || '';
-      }
+      if (labelEl) labelEl.textContent = match.getAttribute('data-label') || '';
       if (persist) {
         try {
           localStorage.setItem(AURA_KEY, choice);
@@ -118,13 +191,10 @@
       if (focus) match.focus();
     }
 
-    const initialAura = document.documentElement.dataset.aura || 'eid-serenity';
-    selectAura(initialAura, { persist: false });
+    selectAura(document.documentElement.dataset.aura || 'eid-serenity', { persist: false });
 
     keys.forEach((key) => {
-      key.addEventListener('click', () => {
-        selectAura(key.getAttribute('data-aura-choice'));
-      });
+      key.addEventListener('click', () => selectAura(key.getAttribute('data-aura-choice')));
     });
 
     auraPicker.addEventListener('keydown', (event) => {
@@ -140,7 +210,7 @@
     });
   }
 
-  // 5. Accessible Interface Showcase tablist with compositor-only indicator
+  // 7. Accessible Interface Showcase tablist with GPU-sliding indicator
   const showcase = document.querySelector('[data-showcase]');
   if (!showcase) return;
 
@@ -149,23 +219,19 @@
   const panels = Array.from(showcase.querySelectorAll('[role="tabpanel"]'));
   const captions = Array.from(showcase.querySelectorAll('[data-caption]'));
   const indicator = showcase.querySelector('[data-tab-indicator]');
-  const desktopQuery = window.matchMedia('(min-width: 820px)');
+  const desktopQuery = window.matchMedia('(min-width: 860px)');
 
   if (!tablist || tabs.length === 0 || panels.length === 0) return;
 
-  let activeIndex = Math.max(
-    0,
-    tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true')
-  );
+  let activeIndex = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
 
   function updateIndicator(index) {
     if (!indicator) return;
     const tab = tabs[index];
     if (!tab) return;
-
     if (desktopQuery.matches) {
       indicator.style.setProperty('--ind-y', `${tab.offsetTop}px`);
-      indicator.style.setProperty('--ind-sy', `${(tab.offsetHeight / 52).toFixed(4)}`);
+      indicator.style.setProperty('--ind-sy', `${(tab.offsetHeight / 54).toFixed(4)}`);
     } else {
       indicator.style.setProperty('--ind-x', `${tab.offsetLeft}px`);
       indicator.style.setProperty('--ind-sx', `${(tab.offsetWidth / 100).toFixed(4)}`);
@@ -193,7 +259,7 @@
       } else {
         panel.classList.remove('is-active');
         panel.removeAttribute('tabindex');
-        panel.hidden = 'until-found';
+        panel.hidden = true;
       }
     });
 
@@ -211,51 +277,40 @@
     });
 
     updateIndicator(index);
-
     if (focusTab) tabs[index].focus();
 
     if (!desktopQuery.matches) {
-      // Scroll only the horizontal tab strip so vertical page momentum is never interrupted
       const tab = tabs[index];
       const left = tab.offsetLeft;
       const right = left + tab.offsetWidth;
-      if (left < tablist.scrollLeft) {
-        tablist.scrollLeft = left;
-      } else if (right > tablist.scrollLeft + tablist.clientWidth) {
-        tablist.scrollLeft = right - tablist.clientWidth;
-      }
+      if (left < tablist.scrollLeft) tablist.scrollLeft = left;
+      else if (right > tablist.scrollLeft + tablist.clientWidth) tablist.scrollLeft = right - tablist.clientWidth;
     }
   }
 
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => selectTab(i));
-  });
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => selectTab(i)));
 
   tablist.addEventListener('keydown', (event) => {
     const vertical = desktopQuery.matches;
     const prevKey = vertical ? 'ArrowUp' : 'ArrowLeft';
     const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
     let next = activeIndex;
-
     if (event.key === nextKey) next = (activeIndex + 1) % tabs.length;
     else if (event.key === prevKey) next = (activeIndex - 1 + tabs.length) % tabs.length;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = tabs.length - 1;
     else return;
-
     event.preventDefault();
     selectTab(next, { focusTab: true });
   });
 
-  panels.forEach((panel, i) => {
-    panel.addEventListener('beforematch', () => selectTab(i));
-  });
-
   tablist.classList.add('has-js-indicator');
   updateIndicator(activeIndex);
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => tablist.classList.add('indicator-ready'));
-  });
+  requestAnimationFrame(() => updateIndicator(activeIndex));
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => updateIndicator(activeIndex)).catch(() => {});
+  }
+  window.addEventListener('load', () => updateIndicator(activeIndex), { once: true });
 
   let resizeTimer = 0;
   window.addEventListener(
