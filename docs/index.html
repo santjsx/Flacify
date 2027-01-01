@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-aura="eid-serenity">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,37 +17,33 @@
       }
     } catch (e) {}
   </script>
-  <title>Flacify — Lossless Offline Music Player for Android</title>
-  <meta name="description" content="A 6.8 MB offline Android music player built for lossless files you own. Zero ads, zero accounts, Room FTS4 search, 6-round Feistel shuffle, true OLED black, and 10 dual-mode color palettes.">
+  <title>Flacify: Offline Music Player for Android</title>
+  <meta name="description" content="A 6.8 MB offline Android music player built for local FLAC, WAV, ALAC, and MP3 files. Room FTS4 search, Feistel shuffle, local lyrics, OLED dark mode, and ten dual-mode palettes.">
   <link rel="canonical" href="https://santjsx.github.io/Flacify/">
-  <meta name="theme-color" content="#ECEBE6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d3d39" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 
-  <!-- Icons -->
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 
-  <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Flacify">
-  <meta property="og:title" content="Flacify — Lossless Offline Music Player for Android">
-  <meta property="og:description" content="A 6.8 MB offline music player for Android built for lossless files you own. No ads, no accounts, no algorithmic clutter.">
+  <meta property="og:title" content="Flacify: Offline Music Player for Android">
+  <meta property="og:description" content="A 6.8 MB offline Android music player built for lossless files stored on your device. Zero ads, zero accounts, open source.">
   <meta property="og:url" content="https://santjsx.github.io/Flacify/">
   <meta property="og:image" content="https://santjsx.github.io/Flacify/assets/images/og-preview.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Flacify offline music player for Android showing the Now Playing screen">
 
-  <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Flacify — Lossless Offline Music Player for Android">
-  <meta name="twitter:description" content="A 6.8 MB offline music player for Android built for lossless files you own.">
+  <meta name="twitter:title" content="Flacify: Offline Music Player for Android">
+  <meta name="twitter:description" content="A 6.8 MB offline Android music player built for lossless files stored on your device.">
   <meta name="twitter:image" content="https://santjsx.github.io/Flacify/assets/images/og-preview.png">
 
   <link rel="stylesheet" href="styles.css">
@@ -63,7 +59,7 @@
       "softwareVersion": "2.5.1",
       "fileSize": "6.8 MB",
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
-      "description": "An offline Android music player built around local lossless audio, Room FTS4 search, reversible Feistel shuffle, true OLED black mode, and zero telemetry.",
+      "description": "An offline Android music player built for local lossless audio, Room FTS4 search, reversible Feistel shuffle, true OLED black mode, and zero telemetry.",
       "url": "https://santjsx.github.io/Flacify/",
       "downloadUrl": "https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk",
       "author": {
@@ -75,397 +71,382 @@
   </script>
 </head>
 <body>
-  <div class="aura-backdrop" aria-hidden="true"></div>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Header -->
-  <header class="site-header" id="top">
+  <header class="site-header" data-site-header id="top">
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="Flacify home">
-        <img class="brand-icon" src="assets/logo.png" alt="" width="28" height="28">
+        <img class="brand-icon" src="assets/logo.png" alt="" width="30" height="30">
         <span class="brand-wordmark">Flacify</span>
       </a>
 
-      <nav class="section-nav" aria-label="Page sections">
-        <a href="#why">Why Flacify</a>
-        <a href="#interface">Interface</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#screens">Screens</a>
         <a href="#compare">Compare</a>
-        <a href="#engineering">Engineering</a>
+        <a href="#faq">FAQ</a>
       </nav>
 
       <div class="header-actions">
-        <a
-          class="header-download"
-          href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
-          data-header-download
-          aria-hidden="true"
-          tabindex="-1"
-        >Download v2.5.1</a>
-
         <button
           type="button"
-          class="theme-toggle"
+          class="icon-btn theme-toggle"
           data-theme-toggle
-          title="Switch between OLED Dark and Warm Paper"
+          aria-label="Switch to OLED dark theme"
+          title="Switch to OLED dark theme"
         >
-          <span class="theme-option theme-option--to-dark">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          <span class="theme-option theme-option--to-dark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.35 15.35A8.5 8.5 0 0 1 8.65 3.65a8.5 8.5 0 1 0 11.7 11.7Z"/>
             </svg>
-            <span class="sr-only">Switch to OLED dark theme</span>
           </span>
-          <span class="theme-option theme-option--to-light">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          <span class="theme-option theme-option--to-light" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
             </svg>
-            <span class="sr-only">Switch to warm paper light theme</span>
           </span>
         </button>
 
         <a
-          class="text-link header-github"
-          href="https://github.com/santjsx/Flacify"
-          target="_blank"
-          rel="noopener noreferrer"
+          class="pill-btn pill-btn--header"
+          href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+        >Download app</a>
+
+        <button
+          type="button"
+          class="icon-btn menu-toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Open menu"
         >
-          <span>GitHub</span>
-          <svg class="icon-external" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path d="M5 11L11 5M11 5H6M11 5V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+          <svg class="menu-icon menu-icon--open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7.5h16M4 16.5h16"/>
           </svg>
-        </a>
+          <svg class="menu-icon menu-icon--close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
       </div>
     </div>
-    <span class="scroll-progress" data-scroll-progress aria-hidden="true"></span>
   </header>
 
-  <main id="main">
-    <!-- Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <p class="hero-eyebrow mono">FLACIFY &nbsp;/&nbsp; ANDROID 10+ &nbsp;/&nbsp; APACHE 2.0</p>
-          <h1 class="hero-title" id="hero-title">Music, without the noise.</h1>
-          <p class="hero-lede">
-            A 6.8 MB offline Android player engineered for the lossless files you already own. No accounts, no ad SDKs, no recommendation feed standing between you and an album.
-          </p>
+  <div class="mobile-menu" id="mobile-menu" data-mobile-menu hidden>
+    <nav class="mobile-menu__nav" aria-label="Mobile navigation">
+      <a href="#features">Features</a>
+      <a href="#screens">Screens</a>
+      <a href="#compare">Compare</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <a
+      class="pill-btn pill-btn--solid mobile-menu__cta"
+      href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+    >Download v2.5.1</a>
+  </div>
 
+  <main id="main">
+    <!-- Atmospheric Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-atmosphere" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="hero-copy hero-enter">
+          <h1 class="hero-title" id="hero-title">Offline music player for local files</h1>
+          <p class="hero-subtitle">
+            A 6.8 MB Android app optimized for 1 lakh+ songs in FLAC, WAV, and ALAC. No accounts, no ads, open source.
+          </p>
           <div class="hero-actions">
             <a
-              class="btn-primary"
+              class="pill-btn pill-btn--hero-primary"
               id="hero-cta"
               href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
-            >
-              <span>Download v2.5.1</span>
-              <span class="btn-arrow-slot" aria-hidden="true">
-                <svg class="btn-arrow btn-arrow--primary" width="15" height="15" viewBox="0 0 16 16" focusable="false">
-                  <path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
-                </svg>
-                <svg class="btn-arrow btn-arrow--secondary" width="15" height="15" viewBox="0 0 16 16" focusable="false">
-                  <path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
-                </svg>
-              </span>
-            </a>
+            >Download v2.5.1</a>
             <a
-              class="btn-secondary"
-              href="#why"
-            >Why Flacify?</a>
+              class="pill-btn pill-btn--hero-secondary"
+              href="https://github.com/santjsx/Flacify"
+              target="_blank"
+              rel="noopener noreferrer"
+            >View source</a>
           </div>
-
-          <dl class="hero-specs mono tabular slashed" aria-label="Release overview">
-            <div>
-              <dt>Release</dt>
-              <dd>v2.5.1</dd>
-            </div>
-            <div>
-              <dt>Size</dt>
-              <dd>6.8 MB</dd>
-            </div>
-            <div>
-              <dt>Minimum</dt>
-              <dd>API 29</dd>
-            </div>
-            <div>
-              <dt>Formats</dt>
-              <dd>FLAC · WAV · ALAC</dd>
-            </div>
-          </dl>
         </div>
 
-        <div class="hero-media" aria-label="Flacify app previews">
-          <div class="device-fan">
-            <figure class="device-frame device-fan__left">
-              <img
-                src="assets/screenshots/songs.jpg"
-                alt="Flacify Songs list showing local tracks with durations"
-                width="576"
-                height="1280"
-                decoding="async"
-              >
-            </figure>
-            <figure class="device-frame device-fan__center">
+        <div class="hero-stage">
+          <div class="hero-orbits" aria-hidden="true">
+            <span class="orbit orbit--inner"></span>
+            <span class="orbit orbit--mid"></span>
+            <span class="orbit orbit--outer"></span>
+            <span class="orbit-dot orbit-dot--one"></span>
+            <span class="orbit-dot orbit-dot--two"></span>
+          </div>
+
+          <div class="float-card float-card--left" aria-hidden="true">
+            <span class="float-card__title">Lossless playback</span>
+            <span class="float-card__value tabular">FLAC, WAV, ALAC</span>
+          </div>
+
+          <div class="float-card float-card--right" aria-hidden="true">
+            <span class="float-card__title">Package size</span>
+            <span class="float-card__value float-card__value--lg tabular">6.8 MB</span>
+          </div>
+
+          <div class="float-card float-card--right-bottom" aria-hidden="true">
+            <span class="float-card__title">Optimized for</span>
+            <span class="float-card__value tabular">1 lakh+ songs</span>
+          </div>
+
+          <div class="float-card float-card--bottom" aria-hidden="true">
+            <span class="float-card__title">Ads and tracking</span>
+            <span class="float-card__value float-card__value--lg tabular">0</span>
+          </div>
+
+          <div class="phone-shell phone-shell--hero hero-enter hero-enter--phone">
+            <div class="phone-screen">
+              <span class="phone-camera" aria-hidden="true"></span>
               <img
                 src="assets/screenshots/now-playing.jpg"
-                alt="Flacify Now Playing screen showing album artwork, lossless cue, hairline scrubber and square transport controls"
+                alt="Flacify Now Playing screen showing album artwork, lossless indicator, scrubber, and playback controls"
                 width="576"
                 height="1280"
                 fetchpriority="high"
                 decoding="async"
               >
-            </figure>
-            <figure class="device-frame device-fan__right">
-              <img
-                src="assets/screenshots/home.jpg"
-                alt="Flacify Home screen with active track block and library counts"
-                width="576"
-                height="1280"
-                decoding="async"
-              >
-            </figure>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Proof Strip -->
-    <section class="proof-strip" aria-label="Key numbers">
-      <div class="container proof-grid">
-        <div class="proof-item">
-          <span class="proof-value mono tabular">6.8<small>MB</small></span>
-          <span class="proof-label">R8-minified, resource-shrunk APK</span>
-        </div>
-        <div class="proof-item">
-          <span class="proof-value mono tabular">O(1)</span>
-          <span class="proof-label">Memory used by 6-round Feistel shuffle</span>
-        </div>
-        <div class="proof-item">
-          <span class="proof-value mono tabular">FTS4</span>
-          <span class="proof-label">Offline Room search in WAL mode</span>
-        </div>
-        <div class="proof-item">
-          <span class="proof-value mono tabular">0</span>
-          <span class="proof-label">Ads, accounts, or analytics SDKs</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Chapter 01: Why Flacify? -->
-    <section class="section why" id="why" aria-labelledby="why-heading">
-      <div class="container">
-        <div class="editorial-intro reveal">
-          <p class="chapter-index mono">01 / WHY FLACIFY</p>
-          <div class="editorial-intro__grid">
-            <h2 class="section-title" id="why-heading">There are a hundred music apps. Here is why this one exists.</h2>
-            <div class="editorial-prose">
-              <p>
-                Streaming apps treat your own files like an afterthought—tucking local playback behind login walls, podcast carousels, and upsell banners. Meanwhile, most dedicated offline players still feel like crowded 2014 dashboards wrapped in nested cards and dozens of settings you will never touch.
-              </p>
-              <p>
-                Flacify takes the opposite bet: do one job at full craft. Open the app, see the music stored on your phone, press play, and let the interface stay completely still while you listen.
-              </p>
             </div>
           </div>
+
+          <div class="hero-mist" aria-hidden="true"></div>
         </div>
 
-        <ol class="pillar-grid">
-          <li class="pillar reveal">
-            <span class="pillar-num mono tabular">01</span>
-            <h3 class="pillar-title">Built for real lossless files</h3>
-            <p class="pillar-desc">
-              Decodes FLAC, WAV, ALAC, AIFF, AAC, and MP3 directly through AndroidX Media3. Quality cues reflect actual file codec, sample rate, and bitrate—never simulated upsampling, never cloud transcoding.
-            </p>
-            <span class="pillar-meta mono">MEDIA3 · EXOPLAYER · LOCAL MEDIASTORE</span>
-          </li>
-          <li class="pillar reveal">
-            <span class="pillar-num mono tabular">02</span>
-            <h3 class="pillar-title">Zero flashes. Zero layout shifts.</h3>
-            <p class="pillar-desc">
-              Fixed 76 dp MiniPlayer geometry, reserved 2-line titles, atomic off-thread album art crossfades, and GPU-drawn scrubbers and faders keep every track skip and swipe steady at 60–120 Hz.
-            </p>
-            <span class="pillar-meta mono">CLS 0.00 · GPU CANVAS · 1:1 GESTURES</span>
-          </li>
-          <li class="pillar reveal">
-            <span class="pillar-num mono tabular">03</span>
-            <h3 class="pillar-title">Instrument panels, not bottom sheets</h3>
-            <p class="pillar-desc">
-              Menu, Queue, Equalizer, Sleep Timer, Lyrics, Favorites, and Playlists all open as full-canvas editorial overlays—a 232 dp studio fader console with center 0 dB detent and a calibrated 5–120 min timer ruler.
-            </p>
-            <span class="pillar-meta mono">FULL-CANVAS UI · NO DIM-SCRIM SLABS</span>
-          </li>
-          <li class="pillar reveal">
-            <span class="pillar-num mono tabular">04</span>
-            <h3 class="pillar-title">Small, honest, and open source</h3>
-            <p class="pillar-desc">
-              No account to create. No subscription. No tracking SDKs. Just Apache 2.0 Kotlin and Jetpack Compose code compiled down to 6.8 MB, with published SHA-256 checksums for every release.
-            </p>
-            <span class="pillar-meta mono">APACHE 2.0 · R8 SHRUNK · VERIFIED APK</span>
-          </li>
-        </ol>
+        <p class="hero-footnote">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="2.5" width="12" height="19" rx="2.5"/>
+            <path d="M10.5 18.5h3"/>
+          </svg>
+          <span>Android 10 or newer (API 29) &middot; Apache 2.0 &middot; Build 22</span>
+        </p>
       </div>
     </section>
 
-    <!-- Chapter 02: Interactive Interface & Palette Showcase -->
-    <section class="section showcase" id="interface" aria-labelledby="interface-heading">
+    <!-- Facts and Core Highlights -->
+    <section class="section highlights" id="features" aria-labelledby="highlights-title">
       <div class="container">
-        <div class="section-head reveal">
-          <div>
-            <p class="chapter-index mono">02 / INTERFACE</p>
-            <h2 class="section-title" id="interface-heading">Five real screens. Zero mockups.</h2>
+        <div class="stats-row" aria-label="Release facts">
+          <div class="stat-item">
+            <svg class="stat-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>
+            </svg>
+            <span class="stat-value tabular">6.8 MB</span>
+            <span class="stat-label">Release APK</span>
           </div>
-          <p class="section-note">Unedited captures running Eid Serenity on warm paper. Tap any screen or palette below.</p>
+          <div class="stat-item">
+            <svg class="stat-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a9 9 0 0 0 0 18 2.5 2.5 0 0 0 2-4c-.7-.8-.3-2 .8-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/>
+            </svg>
+            <span class="stat-value tabular">10</span>
+            <span class="stat-label">Dual-mode palettes</span>
+          </div>
+          <div class="stat-item">
+            <svg class="stat-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 17V7m4 13V4m4 16v-9m4 9V8m4 9v-5"/>
+            </svg>
+            <span class="stat-value tabular">O(1)</span>
+            <span class="stat-label">Feistel shuffle memory</span>
+          </div>
+          <div class="stat-item">
+            <svg class="stat-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3 4.5 6.5v5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5v-5L12 3Z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            <span class="stat-value tabular">0</span>
+            <span class="stat-label">Ads or analytics SDKs</span>
+          </div>
         </div>
 
-        <div class="showcase-layout reveal" data-showcase>
-          <div class="showcase-controls">
-            <div class="screen-tablist" role="tablist" aria-label="Application screens">
-              <button
-                type="button"
-                role="tab"
-                id="tab-now-playing"
-                aria-selected="true"
-                tabindex="0"
-                data-screen-tab="0"
-              >
-                <span class="tab-index mono tabular">01</span>
-                <span class="tab-label">Now Playing</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-home"
-                aria-selected="false"
-                tabindex="-1"
-                data-screen-tab="1"
-              >
-                <span class="tab-index mono tabular">02</span>
-                <span class="tab-label">Home</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-songs"
-                aria-selected="false"
-                tabindex="-1"
-                data-screen-tab="2"
-              >
-                <span class="tab-index mono tabular">03</span>
-                <span class="tab-label">Songs</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-albums"
-                aria-selected="false"
-                tabindex="-1"
-                data-screen-tab="3"
-              >
-                <span class="tab-index mono tabular">04</span>
-                <span class="tab-label">Albums</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-settings"
-                aria-selected="false"
-                tabindex="-1"
-                data-screen-tab="4"
-              >
-                <span class="tab-index mono tabular">05</span>
-                <span class="tab-label">Settings</span>
-              </button>
-              <span class="tab-indicator" data-tab-indicator aria-hidden="true"></span>
+        <h2 class="sr-only" id="highlights-title">Core capabilities</h2>
+        <div class="pillar-grid">
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <svg class="pillar-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V6l11-2v12"/>
+                <circle cx="6.5" cy="18" r="2.5"/>
+                <circle cx="17.5" cy="16" r="2.5"/>
+              </svg>
+              <h3 class="pillar-title">Plays local lossless files</h3>
+            </div>
+            <p class="pillar-desc">
+              Decodes FLAC, WAV, ALAC, AIFF, AAC, and MP3 directly through AndroidX Media3 with codec and bitrate cues from the file itself.
+            </p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <svg class="pillar-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="3"/>
+                <path d="M3 14h18"/>
+              </svg>
+              <h3 class="pillar-title">Holds steady on track skips</h3>
+            </div>
+            <p class="pillar-desc">
+              Fixed 76 dp MiniPlayer height, reserved two-line titles, and off-thread artwork decoding prevent jumps and blank flashes.
+            </p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <svg class="pillar-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 6v12M12 4v16M19 8v8"/>
+                <circle cx="5" cy="12" r="2"/>
+                <circle cx="12" cy="9" r="2"/>
+                <circle cx="19" cy="13" r="2"/>
+              </svg>
+              <h3 class="pillar-title">Opens tools as full screens</h3>
+            </div>
+            <p class="pillar-desc">
+              Equalizer, sleep timer, queue, lyrics, favorites, and playlists each use a dedicated full-canvas panel instead of cramped bottom sheets.
+            </p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <svg class="pillar-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8.5 8.5 4 12l4.5 3.5M15.5 8.5 20 12l-4.5 3.5M13.5 5l-3 14"/>
+              </svg>
+              <h3 class="pillar-title">Small native Kotlin code</h3>
+            </div>
+            <p class="pillar-desc">
+              Built with Jetpack Compose and R8 shrinking under Apache 2.0, with published SHA-256 checksums on every GitHub release.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Screen & Palette Showcase -->
+    <section class="section showcase" id="screens" aria-labelledby="screens-title">
+      <div class="container">
+        <div class="section-head section-head--center">
+          <h2 class="section-title" id="screens-title">Browse every screen and palette</h2>
+          <p class="section-subtitle">
+            Real captures in Eid Serenity. Pick a palette below to tint this page.
+          </p>
+        </div>
+
+        <div class="showcase-panel" data-showcase>
+          <div class="showcase-copy">
+            <div class="screen-tabs" role="tablist" aria-label="Application screens" data-screen-tablist>
+              <span class="screen-tab-pill" data-tab-pill aria-hidden="true"></span>
+              <button type="button" class="screen-tab" role="tab" id="tab-now-playing" aria-selected="true" tabindex="0" data-screen-tab="0">Now Playing</button>
+              <button type="button" class="screen-tab" role="tab" id="tab-home" aria-selected="false" tabindex="-1" data-screen-tab="1">Home</button>
+              <button type="button" class="screen-tab" role="tab" id="tab-songs" aria-selected="false" tabindex="-1" data-screen-tab="2">Songs</button>
+              <button type="button" class="screen-tab" role="tab" id="tab-albums" aria-selected="false" tabindex="-1" data-screen-tab="3">Albums</button>
+              <button type="button" class="screen-tab" role="tab" id="tab-settings" aria-selected="false" tabindex="-1" data-screen-tab="4">Settings</button>
             </div>
 
             <div class="caption-stack" aria-live="polite">
               <div class="screen-caption is-active" data-caption="0">
-                <p>Right-aligned album cover, real lossless indicator, GPU hairline scrubber, and sharp 0.5 dp square transport controls with click-only washes.</p>
-                <span class="caption-spec mono">ZERO-FLASH CROSSFADE · LOCKED 2-LINE TITLE</span>
+                <h3 class="showcase-heading">Uncluttered playback controls</h3>
+                <p>Right-aligned cover art, real codec cues, a hairline scrubber, and crisp square transport controls with instant intent tracking.</p>
               </div>
               <div class="screen-caption" data-caption="1" hidden>
-                <p>A calm starting point: active track card, direct library totals for songs, albums, and artists, and your recently added music.</p>
-                <span class="caption-spec mono">24 DP RAIL · FIXED 76 DP MINIPLAYER</span>
+                <h3 class="showcase-heading">Library totals at a glance</h3>
+                <p>Jump straight back into your active track, review song, album, and artist counts, and open recently added music stored locally.</p>
               </div>
               <div class="screen-caption" data-caption="2" hidden>
-                <p>Your entire local catalog sorted and paged cleanly via Room, with instant prefix search, quick Play All, and deterministic Feistel shuffle.</p>
-                <span class="caption-spec mono">KEYSET PAGING · TABULAR DURATIONS</span>
+                <h3 class="showcase-heading">Fast catalog browsing</h3>
+                <p>Keyset-paged song lists backed by Room keep long libraries responsive, with tabular durations, instant prefix search, and Feistel shuffle.</p>
               </div>
               <div class="screen-caption" data-caption="3" hidden>
-                <p>Borderless two-column square artwork gallery opening into a full-screen editorial tracklist that preserves your scroll position on return.</p>
-                <span class="caption-spec mono">FULL-SCREEN DETAIL · SCROLL RESTORED</span>
+                <h3 class="showcase-heading">Two-column album gallery</h3>
+                <p>Borderless square artwork opens into full-screen tracklists that remember your scroll position when you return.</p>
               </div>
               <div class="screen-caption" data-caption="4" hidden>
-                <p>One word left, one quiet value right. Toggle OLED dark or warm paper light, switch between ten Aura palettes, rescan storage, or open EQ and Sleep Timer.</p>
-                <span class="caption-spec mono">NO ICON NOISE · DATASTORE PERSISTED</span>
+                <h3 class="showcase-heading">Minimal instrument settings</h3>
+                <p>Switch between true OLED black and warm paper light, pick an Aura palette, rescan storage, or open equalizer and sleep timer.</p>
               </div>
             </div>
 
-            <!-- Interactive 10-theme Aura Palette Keyboard -->
-            <div class="aura-specimen" data-aura-picker>
-              <div class="aura-head">
-                <span class="aura-label mono">TRY ALL 10 PALETTES</span>
-                <span class="aura-active-name" data-aura-name aria-live="polite">Eid Serenity · Teal &amp; Cream</span>
+            <div class="aura-picker" data-aura-picker>
+              <div class="aura-picker__head">
+                <span class="aura-picker__label">Preview ten Aura palettes</span>
+                <span class="aura-picker__name" data-aura-name aria-live="polite">Eid Serenity</span>
               </div>
-              <div class="aura-keys" role="radiogroup" aria-label="Preview Flacify aura palettes">
-                <button type="button" class="aura-key" role="radio" aria-checked="true" data-aura-choice="eid-serenity" data-label="Eid Serenity · Teal & Cream" aria-label="Eid Serenity">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #20b2aa, #9be6dc, #fff8dc);"></span>
+              <div class="aura-swatches" role="radiogroup" aria-label="Choose a Flacify Aura palette">
+                <button type="button" class="aura-key" role="radio" aria-checked="true" data-aura-choice="eid-serenity" data-label="Eid Serenity" aria-label="Eid Serenity">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #166b64, #20b2aa, #fff0b8);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="cobalt-aura" data-label="Cobalt Aura · Cobalt & Cyan" aria-label="Cobalt Aura">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #1f2eb8, #2095f2, #6dd8ff);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="snowy-sky" data-label="Snowy Sky" aria-label="Snowy Sky">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #2b82d6, #72bef5, #e3f4ff);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="aurora-skies" data-label="Aurora Skies · Mint & Violet" aria-label="Aurora Skies">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #0a2d43, #56ffa4, #79c7ff, #b084ff);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="cobalt-aura" data-label="Cobalt Aura" aria-label="Cobalt Aura">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #1f2eb8, #2095f2, #6dd8ff);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="snowy-sky" data-label="Snowy Sky · Ice & Sky" aria-label="Snowy Sky">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #5cc8ff, #bbdefb, #ffffff);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="aurora-skies" data-label="Aurora Skies" aria-label="Aurora Skies">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #0a4a3f, #17a372, #79c7ff);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="winter-chill" data-label="Winter Chill · Mist & Frost" aria-label="Winter Chill">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #3e8fa8, #add8e6, #ffffff);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="winter-chill" data-label="Winter Chill" aria-label="Winter Chill">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #24647a, #6eb2c9, #dff2f8);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="starry-night" data-label="Starry Night · Navy & Steel" aria-label="Starry Night">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #0c1446, #2b5c92, #b3cde0);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="starry-night" data-label="Starry Night" aria-label="Starry Night">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #0c1446, #2b5c92, #b3cde0);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="frosty-dawn" data-label="Frosty Dawn · Lavender & Blush" aria-label="Frosty Dawn">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #3eb9c7, #d1c4e9, #f8bbd0);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="frosty-dawn" data-label="Frosty Dawn" aria-label="Frosty Dawn">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #0d6f7a, #89b9cc, #f4c8d8);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="frosty-mint" data-label="Frosty Mint · Emerald & Lime" aria-label="Frosty Mint">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #17c662, #84f05e, #f5ff6c);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="frosty-mint" data-label="Frosty Mint" aria-label="Frosty Mint">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #0c6334, #17c662, #d8f27c);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="radiant-sunrise" data-label="Radiant Sunrise · Coral & Amber" aria-label="Radiant Sunrise">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #ff5e5b, #ff9266, #ffc371);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="radiant-sunrise" data-label="Radiant Sunrise" aria-label="Radiant Sunrise">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #a62b29, #f06d55, #ffc371);"></span>
                 </button>
-                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="purple-lake" data-label="Purple Lake · Twilight & Slate" aria-label="Purple Lake">
-                  <span class="aura-swatch" style="--sw: linear-gradient(180deg, #5e4b8e, #8887ba, #b7c9e0);"></span>
+                <button type="button" class="aura-key" role="radio" aria-checked="false" data-aura-choice="purple-lake" data-label="Purple Lake" aria-label="Purple Lake">
+                  <span class="aura-swatch" style="--sw: linear-gradient(135deg, #32415f, #5e7499, #b7c9e0);"></span>
                 </button>
               </div>
-              <p class="aura-note">Each palette ships with separate WCAG-calibrated stops for OLED Black (#000000) and Warm Paper (#ECEBE6). Toggle Light/Dark in the header to test both.</p>
+              <p class="aura-picker__note">Each palette defines separate contrast-checked stops for pure black OLED and warm paper light mode.</p>
             </div>
           </div>
 
-          <div class="showcase-stage">
+          <div class="showcase-media">
             <div class="panel-stack">
               <div class="screen-panel is-active" role="tabpanel" id="panel-now-playing" aria-labelledby="tab-now-playing" tabindex="0" data-panel="0">
-                <div class="device-frame device-frame--showcase">
-                  <img src="assets/screenshots/now-playing.jpg" alt="Flacify Now Playing screen" width="576" height="1280" loading="lazy" decoding="async">
+                <div class="phone-shell phone-shell--panel">
+                  <div class="phone-screen">
+                    <span class="phone-camera" aria-hidden="true"></span>
+                    <img src="assets/screenshots/now-playing.jpg" alt="Flacify Now Playing screen" width="576" height="1280" loading="lazy" decoding="async">
+                  </div>
                 </div>
               </div>
               <div class="screen-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home" hidden data-panel="1">
-                <div class="device-frame device-frame--showcase">
-                  <img src="assets/screenshots/home.jpg" alt="Flacify Home screen with active track card, library counts and recent tracks" width="576" height="1280" loading="lazy" decoding="async">
+                <div class="phone-shell phone-shell--panel">
+                  <div class="phone-screen">
+                    <span class="phone-camera" aria-hidden="true"></span>
+                    <img src="assets/screenshots/home.jpg" alt="Flacify Home screen showing active track and library counts" width="576" height="1280" loading="lazy" decoding="async">
+                  </div>
                 </div>
               </div>
               <div class="screen-panel" role="tabpanel" id="panel-songs" aria-labelledby="tab-songs" hidden data-panel="2">
-                <div class="device-frame device-frame--showcase">
-                  <img src="assets/screenshots/songs.jpg" alt="Flacify Songs list showing local tracks with album thumbnails and durations" width="576" height="1280" loading="lazy" decoding="async">
+                <div class="phone-shell phone-shell--panel">
+                  <div class="phone-screen">
+                    <span class="phone-camera" aria-hidden="true"></span>
+                    <img src="assets/screenshots/songs.jpg" alt="Flacify Songs list showing local tracks and durations" width="576" height="1280" loading="lazy" decoding="async">
+                  </div>
                 </div>
               </div>
               <div class="screen-panel" role="tabpanel" id="panel-albums" aria-labelledby="tab-albums" hidden data-panel="3">
-                <div class="device-frame device-frame--showcase">
-                  <img src="assets/screenshots/albums.jpg" alt="Flacify Albums two-column cover artwork grid" width="576" height="1280" loading="lazy" decoding="async">
+                <div class="phone-shell phone-shell--panel">
+                  <div class="phone-screen">
+                    <span class="phone-camera" aria-hidden="true"></span>
+                    <img src="assets/screenshots/albums.jpg" alt="Flacify Albums two-column cover grid" width="576" height="1280" loading="lazy" decoding="async">
+                  </div>
                 </div>
               </div>
               <div class="screen-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden data-panel="4">
-                <div class="device-frame device-frame--showcase">
-                  <img src="assets/screenshots/settings.jpg" alt="Flacify Settings screen with theme, palette, library rescan, equalizer and sleep timer" width="576" height="1280" loading="lazy" decoding="async">
+                <div class="phone-shell phone-shell--panel">
+                  <div class="phone-screen">
+                    <span class="phone-camera" aria-hidden="true"></span>
+                    <img src="assets/screenshots/settings.jpg" alt="Flacify Settings screen with theme, palette, equalizer, and sleep timer" width="576" height="1280" loading="lazy" decoding="async">
+                  </div>
                 </div>
               </div>
             </div>
@@ -474,302 +455,244 @@
       </div>
     </section>
 
-    <!-- Chapter 03: Honest Comparison -->
-    <section class="section compare" id="compare" aria-labelledby="compare-heading">
+    <!-- Alternating Feature Splits -->
+    <section class="section stories" aria-labelledby="stories-title">
       <div class="container">
-        <div class="section-head reveal">
-          <div>
-            <p class="chapter-index mono">03 / COMPARISON</p>
-            <h2 class="section-title" id="compare-heading">An honest look at the tradeoff.</h2>
-          </div>
-          <p class="section-note">If you want radio, discovery playlists, or cloud sync, use a streaming app. If you want to play your files cleanly, compare carefully.</p>
+        <div class="section-head section-head--center">
+          <h2 class="section-title" id="stories-title">Built for large offline libraries</h2>
+          <p class="section-subtitle">
+            Native Room indexing, deterministic shuffle, and local audio tools stay responsive with thousands of tracks on disk.
+          </p>
         </div>
 
-        <p class="table-scroll-hint mono" aria-hidden="true">Swipe to compare →</p>
-        <div class="table-wrap reveal" role="region" aria-label="Comparison between Flacify, streaming apps, and bloated local players" tabindex="0">
+        <div class="story-row">
+          <div class="story-copy">
+            <h3 class="story-title">Clean search and artist grouping</h3>
+            <p>
+              Local tracks are indexed with SQLite Room FTS4 in Write-Ahead Logging mode so prefix search responds while you type.
+            </p>
+            <ul class="story-list">
+              <li>Groups collaborations across feat., ampersands, and commas</li>
+              <li>Keyset pagination keeps large catalogs responsive</li>
+              <li>Off-thread artwork decoding avoids blank frames on skips</li>
+            </ul>
+          </div>
+          <div class="story-visual">
+            <div class="phone-shell phone-shell--angled">
+              <div class="phone-screen">
+                <span class="phone-camera" aria-hidden="true"></span>
+                <img src="assets/screenshots/albums.jpg" alt="Flacify Albums view" width="576" height="1280" loading="lazy" decoding="async">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="story-row story-row--reverse">
+          <div class="story-visual">
+            <div class="phone-shell phone-shell--angled-alt">
+              <div class="phone-screen">
+                <span class="phone-camera" aria-hidden="true"></span>
+                <img src="assets/screenshots/settings.jpg" alt="Flacify Settings view" width="576" height="1280" loading="lazy" decoding="async">
+              </div>
+            </div>
+          </div>
+          <div class="story-copy">
+            <h3 class="story-title">Every listening tool in one place</h3>
+            <p>
+              Skip the bloated DSP racks and subscription prompts. Flacify keeps the controls you reach for during a listening session.
+            </p>
+            <ul class="story-list">
+              <li>6-round Feistel shuffle plays every track once in O(1) memory</li>
+              <li>Sidecar .lrc synced lyrics and plain-text .txt lyrics import</li>
+              <li>Hardware equalizer, bass boost when supported, and 5 to 120 minute sleep timer</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison and Permissions -->
+    <section class="section compare" id="compare" aria-labelledby="compare-title">
+      <div class="container">
+        <div class="section-head section-head--center">
+          <h2 class="section-title" id="compare-title">How Flacify compares</h2>
+          <p class="section-subtitle">
+            For cloud radio or media-server streaming, pick a streaming app. For playing your own files on Android, compare the footprint.
+          </p>
+        </div>
+
+        <div class="table-card" role="region" aria-label="Comparison between Flacify, streaming apps, and heavy local players" tabindex="0">
           <table class="compare-table">
             <thead>
               <tr>
-                <th scope="col">Dimension</th>
-                <th scope="col" class="col-flacify">Flacify</th>
-                <th scope="col">Streaming Apps</th>
-                <th scope="col">Heavy Local Players</th>
+                <th scope="col">Feature</th>
+                <th scope="col" class="col-highlight">Flacify</th>
+                <th scope="col">Streaming apps</th>
+                <th scope="col">Heavy local players</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th scope="row">Focus</th>
-                <td class="col-flacify">Local audio playback, nothing else</td>
+                <td class="col-highlight">Local audio playback only</td>
                 <td>Subscriptions, podcasts, feeds</td>
-                <td>Local playback + skins, stores, add-ons</td>
+                <td>Playback plus skins and add-ons</td>
               </tr>
               <tr>
-                <th scope="row">APK footprint</th>
-                <td class="col-flacify mono tabular">6.8 MB (R8 minified)</td>
-                <td class="mono">80–200 MB+</td>
-                <td class="mono">20–60 MB</td>
+                <th scope="row">APK size</th>
+                <td class="col-highlight tabular">6.8 MB (R8 minified)</td>
+                <td class="tabular">80 to 200 MB+</td>
+                <td class="tabular">20 to 60 MB</td>
               </tr>
               <tr>
                 <th scope="row">Account required</th>
-                <td class="col-flacify">Never</td>
+                <td class="col-highlight">Never</td>
                 <td>Yes</td>
                 <td>Usually optional</td>
               </tr>
               <tr>
-                <th scope="row">Ads &amp; telemetry</th>
-                <td class="col-flacify">None</td>
-                <td>Telemetry &amp; ad-supported tiers</td>
+                <th scope="row">Ads and telemetry</th>
+                <td class="col-highlight">None</td>
+                <td>Telemetry and ad tiers</td>
                 <td>Often ad-supported free tier</td>
               </tr>
               <tr>
                 <th scope="row">Offline search</th>
-                <td class="col-flacify">Room FTS4 prefix index (WAL)</td>
-                <td>Cloud-first, slow on large local folders</td>
+                <td class="col-highlight">Room FTS4 prefix index (WAL)</td>
+                <td>Cloud-first, slower offline</td>
                 <td>Basic substring scan</td>
               </tr>
               <tr>
                 <th scope="row">Shuffle logic</th>
-                <td class="col-flacify">6-round Feistel cipher (O(1) memory)</td>
+                <td class="col-highlight">6-round Feistel cipher</td>
                 <td>Weighted recommendation queue</td>
                 <td>In-memory list copy</td>
               </tr>
               <tr>
                 <th scope="row">Dark mode</th>
-                <td class="col-flacify mono">True OLED #000000</td>
-                <td>Charcoal gray (#121212)</td>
+                <td class="col-highlight tabular">True OLED #000000</td>
+                <td class="tabular">Charcoal #121212</td>
                 <td>Varies by third-party theme</td>
               </tr>
               <tr>
-                <th scope="row">Source code</th>
-                <td class="col-flacify">Open (Apache 2.0)</td>
+                <th scope="row">Source license</th>
+                <td class="col-highlight">Apache 2.0</td>
                 <td>Proprietary</td>
                 <td>Mostly closed</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
-    </section>
 
-    <!-- Chapter 04: Under the Hood -->
-    <section class="section engineering" id="engineering" aria-labelledby="engineering-heading">
-      <div class="container">
-        <div class="section-head reveal">
-          <div>
-            <p class="chapter-index mono">04 / UNDER THE HOOD</p>
-            <h2 class="section-title" id="engineering-heading">Small on disk. Serious in architecture.</h2>
-          </div>
-          <p class="section-note">Written in Kotlin 2.0 and Jetpack Compose with zero cross-platform webviews.</p>
-        </div>
-
-        <div class="eng-grid">
-          <article class="eng-item reveal">
-            <span class="eng-tag mono">SHUFFLE</span>
-            <h3 class="eng-title">Deterministic Feistel Shuffle</h3>
-            <p class="eng-desc">
-              A balanced 6-round format-preserving Feistel cipher maps logical positions 1-to-1 onto your track count. Forward and reverse skipping work in O(1) time with zero history arrays allocated—every song plays once with no repeats.
-            </p>
-          </article>
-          <article class="eng-item reveal">
-            <span class="eng-tag mono">LIBRARY</span>
-            <h3 class="eng-title">Canonical Artist Grouping</h3>
-            <p class="eng-desc">
-              An onboard credit parser splits collaborations (<code>feat.</code>, <code>&amp;</code>, commas), normalizes names, and indexes them relationally in Room v4—so one artist does not fracture into six separate entries across your albums.
-            </p>
-          </article>
-          <article class="eng-item reveal">
-            <span class="eng-tag mono">SEARCH</span>
-            <h3 class="eng-title">Room FTS4 in WAL Mode</h3>
-            <p class="eng-desc">
-              Local songs are indexed with SQLite full-text prefix search in Write-Ahead Logging mode and paged through keyset queries. Filtering stays responsive even with thousands of lossless tracks on device.
-            </p>
-          </article>
-          <article class="eng-item reveal">
-            <span class="eng-tag mono">GRAPHICS</span>
-            <h3 class="eng-title">Atomic Artwork Crossfades</h3>
-            <p class="eng-desc">
-              Incoming covers decode completely off the main thread before replacing the visible frame. Rapid album skipping cancels superseded decodes automatically and never flashes a blank black frame.
-            </p>
-          </article>
-          <article class="eng-item reveal">
-            <span class="eng-tag mono">PLAYBACK</span>
-            <h3 class="eng-title">Media3 Audio &amp; Hardware FX</h3>
-            <p class="eng-desc">
-              Decoupled background <code>MediaSessionService</code> handles audio focus, lock-screen controls, queue editing, local <code>.lrc</code>/<code>.txt</code> lyrics, hardware equalizer &amp; bass boost when supported, and a monotonic sleep timer.
-            </p>
-          </article>
-          <article class="eng-item reveal">
-            <span class="eng-tag mono">THEME</span>
-            <h3 class="eng-title">Dual-Mode Palette Engine</h3>
-            <p class="eng-desc">
-              Each of the ten Aura palettes defines separate Dark OLED and Light Paper ramps so pale highlights never vanish on cream paper and dark accents never sink into pure <code>#000000</code> black.
-            </p>
-          </article>
+        <div class="permissions-block">
+          <h3 class="permissions-title">Android permissions, explained</h3>
+          <dl class="perm-list">
+            <div class="perm-row">
+              <dt>Audio storage access</dt>
+              <dd>READ_MEDIA_AUDIO (or READ_EXTERNAL_STORAGE on Android 10 to 12) reads local track metadata and files.</dd>
+            </div>
+            <div class="perm-row">
+              <dt>Background playback</dt>
+              <dd>FOREGROUND_SERVICE_MEDIA_PLAYBACK and WAKE_LOCK keep audio playing cleanly with the screen off.</dd>
+            </div>
+            <div class="perm-row">
+              <dt>Media notifications</dt>
+              <dd>POST_NOTIFICATIONS displays transport controls in the Android notification shade on Android 13+.</dd>
+            </div>
+            <div class="perm-row">
+              <dt>Optional updates</dt>
+              <dd>INTERNET, ACCESS_NETWORK_STATE, and REQUEST_INSTALL_PACKAGES support GitHub Releases update checks and artist portrait fallbacks. Playback works fully offline.</dd>
+            </div>
+          </dl>
         </div>
       </div>
     </section>
 
-    <!-- Chapter 05: Transparent Permissions -->
-    <section class="section permissions" id="permissions" aria-labelledby="permissions-heading">
-      <div class="container">
-        <div class="section-head reveal">
-          <div>
-            <p class="chapter-index mono">05 / TRANSPARENCY</p>
-            <h2 class="section-title" id="permissions-heading">Every permission, explained plainly.</h2>
-          </div>
-          <p class="section-note">Straight from <code>AndroidManifest.xml</code>. No hidden background telemetry.</p>
+    <!-- FAQ -->
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-grid">
+        <div class="faq-intro">
+          <h2 class="section-title" id="faq-title">Common questions</h2>
+          <p class="section-subtitle">
+            Everything you need to know before installing Flacify on your device.
+          </p>
         </div>
 
-        <dl class="perm-list reveal">
-          <div class="perm-row">
-            <dt class="mono">READ_MEDIA_AUDIO</dt>
-            <dd>Reads audio metadata and files stored locally on your device. On Android 10–12, uses <code>READ_EXTERNAL_STORAGE</code> instead.</dd>
-          </div>
-          <div class="perm-row">
-            <dt class="mono">FOREGROUND_SERVICE_MEDIA_PLAYBACK · WAKE_LOCK</dt>
-            <dd>Keeps lossless playback running smoothly in the background when your screen locks or you switch apps.</dd>
-          </div>
-          <div class="perm-row">
-            <dt class="mono">POST_NOTIFICATIONS</dt>
-            <dd>Shows playback controls in the Android media shade and notification bar (Android 13+).</dd>
-          </div>
-          <div class="perm-row">
-            <dt class="mono">INTERNET · ACCESS_NETWORK_STATE · REQUEST_INSTALL_PACKAGES</dt>
-            <dd>Used only for optional GitHub Releases OTA update checks and artist portrait fallback lookup. Offline music playback works with zero network access.</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- Chapter 06: FAQ -->
-    <section class="section faq" id="faq" aria-labelledby="faq-heading">
-      <div class="container faq-layout">
-        <div class="faq-intro reveal">
-          <p class="chapter-index mono">06 / QUESTIONS</p>
-          <h2 class="section-title" id="faq-heading">Things people ask before installing.</h2>
-        </div>
-
-        <div class="faq-list reveal">
+        <div class="faq-list">
           <details class="faq-item" open>
-            <summary>Does Flacify need an internet connection to play music?</summary>
-            <p>No. Scanning, indexing, search, lyrics (.lrc / .txt sidecars), equalizer, playlists, favorites, sleep timer, and full playback work 100% offline in airplane mode.</p>
+            <summary>Does Flacify need internet access to play music?</summary>
+            <p>No. Library scanning, search, sidecar lyrics (.lrc and .txt), equalizer, playlists, favorites, sleep timer, and full playback work completely offline in airplane mode.</p>
           </details>
           <details class="faq-item">
-            <summary>Why is Internet permission in the manifest?</summary>
-            <p>For two optional features: checking GitHub Releases for new Flacify versions directly inside Settings, and fetching artist portrait fallbacks when none exist locally. There are no accounts, ads, or analytics endpoints.</p>
+            <summary>Why does the manifest include internet permission?</summary>
+            <p>Only for two optional actions: checking GitHub Releases for new versions inside Settings, and looking up fallback artist portraits when none exist locally. There are no accounts, ads, or analytics endpoints.</p>
           </details>
           <details class="faq-item">
-            <summary>How is this different from Poweramp, Symfonium, or VLC?</summary>
-            <p>Poweramp and Symfonium are great if you want deep DSP racks, custom skins, or media-server streaming. VLC plays every video and audio format ever made. Flacify is deliberately smaller and calmer: a 6.8 MB native Kotlin player obsessed with local audio, typography, and zero visual clutter.</p>
+            <summary>How is Flacify different from Poweramp, Symfonium, or VLC?</summary>
+            <p>Poweramp and Symfonium suit listeners who want deep DSP racks, custom skins, or media-server streaming. VLC handles every audio and video format. Flacify stays small at 6.8 MB and focuses strictly on local music playback.</p>
           </details>
           <details class="faq-item">
-            <summary>What happens when I press Play / Pause or skip tracks quickly?</summary>
-            <p>Flacify tracks playback intent across Media3 buffering states so Play / Pause never flickers during rapid skips, while decoding incoming artwork off-thread to prevent black flashes between albums.</p>
+            <summary>How do I verify the downloaded APK?</summary>
+            <p>Every GitHub release includes a matching .sha256 file. Copy the checksum below and compare it against your file using sha256sum Flacify-v2.5.1.apk.</p>
           </details>
           <details class="faq-item">
-            <summary>How do I verify the APK before installing?</summary>
-            <p>Every GitHub release includes a matching <code>.sha256</code> file. Copy the checksum in the Download section below and compare it against your downloaded file with <code>sha256sum Flacify-v2.5.1.apk</code>.</p>
+            <summary>Which Android versions are supported?</summary>
+            <p>Android 10 (API 29) and newer, targeting Android 15 (API 35). Built natively in Kotlin and Jetpack Compose with AndroidX Media3.</p>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- Chapter 07: Download -->
-    <section class="section download" id="download" aria-labelledby="download-heading">
-      <div class="container download-inner reveal">
-        <div class="download-main">
-          <p class="chapter-index mono">07 / DOWNLOAD</p>
-          <h2 class="download-title" id="download-heading">Own your library.<br>Play it right.</h2>
-          <p class="download-sub">Free, open source, and 6.8 MB. Install directly on Android 10 or newer.</p>
+    <!-- Download CTA Band -->
+    <section class="section download" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <div class="download-card">
+          <h2 class="download-title" id="download-title">Download Flacify for Android</h2>
+          <p class="download-subtitle">
+            Version 2.5.1 (build 22), 6.8 MB (7,121,570 bytes). Free and open source under Apache 2.0.
+          </p>
           <div class="download-actions">
             <a
-              class="btn-primary"
+              class="pill-btn pill-btn--hero-primary"
               href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+            >Download v2.5.1</a>
+            <button
+              type="button"
+              class="pill-btn pill-btn--hero-secondary copy-checksum"
+              data-copy-checksum="ef2920b8c30c2670a96c2d4b52a81df736d01cdf8d4ea13a17cdca255abab363"
+              aria-live="polite"
             >
-              <span>Download Flacify v2.5.1</span>
-              <span class="btn-arrow-slot" aria-hidden="true">
-                <svg class="btn-arrow btn-arrow--primary" width="15" height="15" viewBox="0 0 16 16" focusable="false">
-                  <path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
-                </svg>
-                <svg class="btn-arrow btn-arrow--secondary" width="15" height="15" viewBox="0 0 16 16" focusable="false">
-                  <path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
-                </svg>
-              </span>
-            </a>
-            <a
-              class="btn-secondary"
-              href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk.sha256"
-              target="_blank"
-              rel="noopener noreferrer"
-            >SHA-256 file ↗</a>
+              <span class="copy-state copy-state--idle">Copy SHA-256</span>
+              <span class="copy-state copy-state--done" aria-hidden="true">Copied checksum</span>
+              <span class="copy-state copy-state--error" aria-hidden="true">Copy failed</span>
+            </button>
           </div>
+          <p class="download-links">
+            <a href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk.sha256" target="_blank" rel="noopener noreferrer">Download .sha256 file</a>
+            <span aria-hidden="true">&middot;</span>
+            <a href="https://github.com/santjsx/Flacify/releases/tag/v2.5.1" target="_blank" rel="noopener noreferrer">Read release notes</a>
+          </p>
         </div>
-
-        <dl class="release-facts mono tabular slashed">
-          <div class="fact-row">
-            <dt>Version</dt>
-            <dd>2.5.1 (build 22)</dd>
-          </div>
-          <div class="fact-row">
-            <dt>Requirement</dt>
-            <dd>Android 10 (API 29)+</dd>
-          </div>
-          <div class="fact-row">
-            <dt>Package size</dt>
-            <dd>6.8 MB (7,121,570 bytes)</dd>
-          </div>
-          <div class="fact-row">
-            <dt>License</dt>
-            <dd>Apache 2.0</dd>
-          </div>
-          <div class="fact-row">
-            <dt>SHA-256</dt>
-            <dd class="checksum-cell">
-              <button
-                type="button"
-                class="copy-checksum"
-                data-copy-checksum="ef2920b8c30c2670a96c2d4b52a81df736d01cdf8d4ea13a17cdca255abab363"
-                aria-live="polite"
-              >
-                <span class="copy-state copy-state--idle">Copy ef2920b8…ab363</span>
-                <span class="copy-state copy-state--done" aria-hidden="true">Copied checksum</span>
-                <span class="copy-state copy-state--error" aria-hidden="true">Copy failed</span>
-              </button>
-            </dd>
-          </div>
-          <div class="fact-row">
-            <dt>Release notes</dt>
-            <dd>
-              <a
-                class="text-link"
-                href="https://github.com/santjsx/Flacify/releases/tag/v2.5.1"
-                target="_blank"
-                rel="noopener noreferrer"
-              >View v2.5.1 release</a>
-            </dd>
-          </div>
-        </dl>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <span class="footer-credit">Designed &amp; engineered by Santhosh Reddy.</span>
-          <span class="footer-sub mono">Kotlin · Jetpack Compose · Media3 · Room FTS4</span>
-        </div>
-        <div class="footer-links">
-          <a class="text-link" href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="text-link" href="https://github.com/santjsx/Flacify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-          <a class="text-link" href="https://github.com/santjsx/Flacify/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
-          <a class="text-link" href="#top">Back to top ↑</a>
-        </div>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand brand--footer" href="#top" aria-label="Flacify home">
+          <img class="brand-icon" src="assets/logo.png" alt="" width="26" height="26">
+          <span class="brand-wordmark">Flacify</span>
+        </a>
+        <p class="footer-credit">Designed and built by Santhosh Reddy.</p>
       </div>
-      <div class="footer-wordmark-wrap" aria-hidden="true">
-        <span class="footer-wordmark">Flacify</span>
-      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/santjsx/Flacify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/santjsx/Flacify/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+        <a href="#top">Back to top</a>
+      </nav>
     </div>
   </footer>
 </body>

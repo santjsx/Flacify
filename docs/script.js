@@ -3,9 +3,123 @@
 
   const SCHEME_KEY = 'flacify-scheme';
   const AURA_KEY = 'flacify-aura';
-
-  // 1. OLED Dark / Warm Paper theme toggle synced to html[data-theme] & <meta name="color-scheme">
   const root = document.documentElement;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // 1. Header surface separation on scroll
+  const header = document.querySelector('[data-site-header]');
+  if (header) {
+    const syncHeader = () => {
+      header.classList.toggle('is-scrolled', window.scrollY > 36);
+    };
+    window.addEventListener('scroll', syncHeader, { passive: true });
+    syncHeader();
+  }
+
+  // 2. Smooth, interruptible anchor scrolling (easeOutQuint; cancels immediately on user input)
+  let scrollRaf = 0;
+  function cancelSmoothScroll() {
+    if (scrollRaf) {
+      cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+    }
+  }
+  window.addEventListener('wheel', cancelSmoothScroll, { passive: true });
+  window.addEventListener('touchstart', cancelSmoothScroll, { passive: true });
+  window.addEventListener('keydown', cancelSmoothScroll, { passive: true });
+
+  function smoothScrollTo(targetY) {
+    cancelSmoothScroll();
+    const startY = window.scrollY;
+    const distance = targetY - startY;
+    if (Math.abs(distance) < 2 || reducedMotion.matches) {
+      window.scrollTo(0, targetY);
+      return;
+    }
+    const duration = Math.min(720, Math.max(360, Math.abs(distance) * 0.35));
+    const startTime = performance.now();
+    const easeOutQuint = (t) => 1 - Math.pow(1 - t, 5);
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      window.scrollTo({ top: startY + distance * easeOutQuint(progress), behavior: 'instant' });
+      if (progress < 1) scrollRaf = requestAnimationFrame(step);
+      else scrollRaf = 0;
+    };
+    scrollRaf = requestAnimationFrame(step);
+  }
+
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      const hash = link.getAttribute('href');
+      if (!hash || hash === '#') return;
+      const target = hash === '#top' ? document.body : document.querySelector(hash);
+      if (!target) return;
+      event.preventDefault();
+      const offset = hash === '#top' ? 0 : (header ? header.offsetHeight + 16 : 64);
+      const dest = hash === '#top'
+        ? 0
+        : Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset);
+      smoothScrollTo(dest);
+      if (history.replaceState) history.replaceState(null, '', hash);
+    });
+  });
+
+  // 3. Subtle GPU scroll-linked depth on hero orbits & floating callouts (desktop, no text parallax)
+  const hero = document.querySelector('.hero');
+  const orbits = document.querySelector('.hero-orbits');
+  const floatLeft = document.querySelector('.float-card--left');
+  const floatRight = document.querySelector('.float-card--right');
+  const floatRightBottom = document.querySelector('.float-card--right-bottom');
+  const floatBottom = document.querySelector('.float-card--bottom');
+
+  if (hero && orbits && !reducedMotion.matches) {
+    let parallaxRaf = 0;
+    const applyParallax = () => {
+      parallaxRaf = 0;
+      const y = window.scrollY;
+      const max = hero.offsetHeight || 900;
+      if (y > max + 120) return;
+      const clamped = Math.max(0, Math.min(max, y));
+      orbits.style.transform = `translate3d(0, ${(clamped * 0.08).toFixed(1)}px, 0) scale(${(1 + clamped * 0.00018).toFixed(4)})`;
+      if (floatLeft) floatLeft.style.transform = `translate3d(0, ${(-clamped * 0.06).toFixed(1)}px, 0)`;
+      if (floatRight) floatRight.style.transform = `translate3d(0, ${(-clamped * 0.09).toFixed(1)}px, 0)`;
+      if (floatRightBottom) floatRightBottom.style.transform = `translate3d(0, ${(-clamped * 0.05).toFixed(1)}px, 0)`;
+      if (floatBottom) floatBottom.style.transform = `translate3d(0, ${(-clamped * 0.045).toFixed(1)}px, 0)`;
+    };
+    window.addEventListener('scroll', () => {
+      if (!parallaxRaf) parallaxRaf = requestAnimationFrame(applyParallax);
+    }, { passive: true });
+  }
+
+  // 4. Gentle entrance on main visual stages (never stays hidden on fallback)
+  const stageEls = Array.from(document.querySelectorAll('.showcase-panel, .story-visual, .download-card'));
+  if (stageEls.length > 0 && !reducedMotion.matches && 'IntersectionObserver' in window) {
+    root.classList.add('has-smooth-motion');
+    stageEls.forEach((el) => el.classList.add('reveal-stage'));
+    const markVisible = () => {
+      const vh = window.innerHeight || 900;
+      stageEls.forEach((el) => {
+        if (!el.classList.contains('is-visible') && el.getBoundingClientRect().top < vh + 40) {
+          el.classList.add('is-visible');
+        }
+      });
+    };
+    const stageObserver = new IntersectionObserver((entries, obs) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.02, rootMargin: '0px 0px 40px 0px' });
+    stageEls.forEach((el) => stageObserver.observe(el));
+    markVisible();
+    window.addEventListener('scroll', markVisible, { passive: true });
+    window.setTimeout(() => stageEls.forEach((el) => el.classList.add('is-visible')), 900);
+  }
+
+  // 5. Light / OLED Dark theme toggle
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   const themeToggle = document.querySelector('[data-theme-toggle]');
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
@@ -25,13 +139,14 @@
       if (schemeMeta) schemeMeta.setAttribute('content', 'light dark');
     }
     if (themeToggle) {
-      const next = getRenderedScheme() === 'dark' ? 'Switch to Warm Paper light theme' : 'Switch to OLED dark theme';
+      const next = getRenderedScheme() === 'dark'
+        ? 'Switch to light theme'
+        : 'Switch to OLED dark theme';
       themeToggle.setAttribute('aria-label', next);
       themeToggle.setAttribute('title', next);
     }
   }
 
-  // Ensure initial label/state matches rendered theme
   applyScheme(root.getAttribute('data-theme'));
 
   if (themeToggle) {
@@ -40,15 +155,11 @@
       applyScheme(target);
       try {
         localStorage.setItem(SCHEME_KEY, target);
-      } catch {
-        // Ignore storage restrictions in sandboxed previews
-      }
+      } catch {}
     });
 
     darkMedia.addEventListener('change', () => {
-      if (!root.getAttribute('data-theme')) {
-        applyScheme(null);
-      }
+      if (!root.getAttribute('data-theme')) applyScheme(null);
     });
 
     window.addEventListener('storage', (event) => {
@@ -58,90 +169,45 @@
     });
   }
 
-  // 2. Passive GPU scroll-progress hairline
-  const progressBar = document.querySelector('[data-scroll-progress]');
-  if (progressBar) {
-    let ticking = false;
-    const updateProgress = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-      progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
-      ticking = false;
+  // 6. Mobile navigation menu
+  const menuToggle = document.querySelector('[data-menu-toggle]');
+  const mobileMenu = document.querySelector('[data-mobile-menu]');
+
+  if (menuToggle && mobileMenu && header) {
+    const setMenuOpen = (open) => {
+      menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      header.classList.toggle('is-menu-open', open);
+      document.body.classList.toggle('is-menu-open', open);
+      if (open) mobileMenu.removeAttribute('hidden');
+      else mobileMenu.setAttribute('hidden', '');
     };
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (!ticking) {
-          ticking = true;
-          requestAnimationFrame(updateProgress);
-        }
-      },
-      { passive: true }
-    );
-    updateProgress();
+
+    menuToggle.addEventListener('click', () => {
+      setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true');
+    });
+
+    mobileMenu.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => setMenuOpen(false));
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+        setMenuOpen(false);
+        menuToggle.focus();
+      }
+    });
+
+    window.matchMedia('(min-width: 820px)').addEventListener('change', (e) => {
+      if (e.matches) setMenuOpen(false);
+    });
   }
 
-  // 3. Header Download button appears after hero CTA leaves viewport
-  const heroCta = document.getElementById('hero-cta');
-  const headerDownload = document.querySelector('[data-header-download]');
-  if (heroCta && headerDownload && 'IntersectionObserver' in window) {
-    const ctaObserver = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        const show = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
-        headerDownload.classList.toggle('is-visible', show);
-        headerDownload.setAttribute('aria-hidden', show ? 'false' : 'true');
-        headerDownload.setAttribute('tabindex', show ? '0' : '-1');
-      },
-      { threshold: 0 }
-    );
-    ctaObserver.observe(heroCta);
-  }
-
-  // 4. Staggered, reduced-motion-safe scroll reveals (with viewport & failsafe fallback)
-  const revealEls = Array.from(document.querySelectorAll('.reveal'));
-  if (revealEls.length > 0) {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || !('IntersectionObserver' in window)) {
-      revealEls.forEach((el) => el.classList.add('is-inview'));
-    } else {
-      root.classList.add('has-reveal');
-      const revealVisible = () => {
-        const vh = window.innerHeight || document.documentElement.clientHeight || 900;
-        revealEls.forEach((el) => {
-          if (el.classList.contains('is-inview')) return;
-          const rect = el.getBoundingClientRect();
-          if (rect.top < vh + 60) {
-            el.classList.add('is-inview');
-          }
-        });
-      };
-      const revealObserver = new IntersectionObserver(
-        (entries, obs) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
-              entry.target.classList.add('is-inview');
-              obs.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.01, rootMargin: '0px 0px 80px 0px' }
-      );
-      revealEls.forEach((el) => revealObserver.observe(el));
-      revealVisible();
-      window.addEventListener('scroll', revealVisible, { passive: true });
-      // Never leave sections hidden if an iframe/WebView throttles observers
-      window.setTimeout(() => {
-        revealEls.forEach((el) => el.classList.add('is-inview'));
-      }, 900);
-    }
-  }
-
-  // 5. Copy SHA-256 checksum with locked button footprint & explicit error state
+  // 7. Copy SHA-256 checksum
   const copyBtn = document.querySelector('[data-copy-checksum]');
   if (copyBtn) {
     let timer = 0;
-    const idleLabel = copyBtn.querySelector('.copy-state--idle')?.textContent || 'Copy checksum';
+    const idleLabel = copyBtn.querySelector('.copy-state--idle')?.textContent || 'Copy SHA-256';
     copyBtn.addEventListener('click', async () => {
       const hash = copyBtn.getAttribute('data-copy-checksum') || '';
       if (!hash) return;
@@ -181,7 +247,7 @@
     });
   }
 
-  // 6. Interactive 10-bar Aura Palette Keyboard
+  // 8. Interactive 10-palette Aura theme switcher
   const auraPicker = document.querySelector('[data-aura-picker]');
   if (auraPicker) {
     const keys = Array.from(auraPicker.querySelectorAll('[data-aura-choice]'));
@@ -190,7 +256,7 @@
     function selectAura(choice, { persist = true, focus = false } = {}) {
       const match = keys.find((k) => k.getAttribute('data-aura-choice') === choice);
       if (!match) return;
-      document.documentElement.dataset.aura = choice;
+      root.dataset.aura = choice;
       keys.forEach((k) => {
         const active = k === match;
         k.setAttribute('aria-checked', active ? 'true' : 'false');
@@ -205,7 +271,7 @@
       if (focus) match.focus();
     }
 
-    selectAura(document.documentElement.dataset.aura || 'eid-serenity', { persist: false });
+    selectAura(root.dataset.aura || 'eid-serenity', { persist: false });
 
     keys.forEach((key) => {
       key.addEventListener('click', () => selectAura(key.getAttribute('data-aura-choice')));
@@ -224,32 +290,25 @@
     });
   }
 
-  // 7. Accessible Interface Showcase tablist with GPU-sliding indicator
+  // 9. Accessible screen showcase tabs with smooth GPU sliding pill
   const showcase = document.querySelector('[data-showcase]');
   if (!showcase) return;
 
   const tablist = showcase.querySelector('[role="tablist"]');
+  const tabPill = showcase.querySelector('[data-tab-pill]');
   const tabs = Array.from(showcase.querySelectorAll('[role="tab"]'));
   const panels = Array.from(showcase.querySelectorAll('[role="tabpanel"]'));
   const captions = Array.from(showcase.querySelectorAll('[data-caption]'));
-  const indicator = showcase.querySelector('[data-tab-indicator]');
-  const desktopQuery = window.matchMedia('(min-width: 860px)');
-
   if (!tablist || tabs.length === 0 || panels.length === 0) return;
 
   let activeIndex = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
 
-  function updateIndicator(index) {
-    if (!indicator) return;
+  function positionPill(index) {
+    if (!tabPill) return;
     const tab = tabs[index];
     if (!tab) return;
-    if (desktopQuery.matches) {
-      indicator.style.setProperty('--ind-y', `${tab.offsetTop}px`);
-      indicator.style.setProperty('--ind-sy', `${(tab.offsetHeight / 54).toFixed(4)}`);
-    } else {
-      indicator.style.setProperty('--ind-x', `${tab.offsetLeft}px`);
-      indicator.style.setProperty('--ind-sx', `${(tab.offsetWidth / 100).toFixed(4)}`);
-    }
+    const scaleX = tab.offsetWidth / 100;
+    tabPill.style.transform = `translate3d(${tab.offsetLeft}px, 0, 0) scaleX(${scaleX.toFixed(4)})`;
   }
 
   function selectTab(index, { focusTab = false } = {}) {
@@ -290,27 +349,24 @@
       }
     });
 
-    updateIndicator(index);
+    positionPill(index);
     if (focusTab) tabs[index].focus();
 
-    if (!desktopQuery.matches) {
-      const tab = tabs[index];
-      const left = tab.offsetLeft;
-      const right = left + tab.offsetWidth;
-      if (left < tablist.scrollLeft) tablist.scrollLeft = left;
-      else if (right > tablist.scrollLeft + tablist.clientWidth) tablist.scrollLeft = right - tablist.clientWidth;
+    const activeTab = tabs[index];
+    const left = activeTab.offsetLeft;
+    const right = left + activeTab.offsetWidth;
+    if (left < tablist.scrollLeft) tablist.scrollLeft = left;
+    else if (right > tablist.scrollLeft + tablist.clientWidth) {
+      tablist.scrollLeft = right - tablist.clientWidth;
     }
   }
 
   tabs.forEach((tab, i) => tab.addEventListener('click', () => selectTab(i)));
 
   tablist.addEventListener('keydown', (event) => {
-    const vertical = desktopQuery.matches;
-    const prevKey = vertical ? 'ArrowUp' : 'ArrowLeft';
-    const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
     let next = activeIndex;
-    if (event.key === nextKey) next = (activeIndex + 1) % tabs.length;
-    else if (event.key === prevKey) next = (activeIndex - 1 + tabs.length) % tabs.length;
+    if (event.key === 'ArrowRight') next = (activeIndex + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (activeIndex - 1 + tabs.length) % tabs.length;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = tabs.length - 1;
     else return;
@@ -318,23 +374,20 @@
     selectTab(next, { focusTab: true });
   });
 
-  tablist.classList.add('has-js-indicator');
-  updateIndicator(activeIndex);
-  requestAnimationFrame(() => updateIndicator(activeIndex));
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => updateIndicator(activeIndex)).catch(() => {});
-  }
-  window.addEventListener('load', () => updateIndicator(activeIndex), { once: true });
-
-  let resizeTimer = 0;
-  window.addEventListener(
-    'resize',
-    () => {
+  if (tabPill) {
+    positionPill(activeIndex);
+    requestAnimationFrame(() => {
+      positionPill(activeIndex);
+      tablist.classList.add('has-pill');
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => positionPill(activeIndex)).catch(() => {});
+    }
+    window.addEventListener('load', () => positionPill(activeIndex), { once: true });
+    let resizeTimer = 0;
+    window.addEventListener('resize', () => {
       window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => updateIndicator(activeIndex), 80);
-    },
-    { passive: true }
-  );
-
-  desktopQuery.addEventListener('change', () => updateIndicator(activeIndex));
+      resizeTimer = window.setTimeout(() => positionPill(activeIndex), 80);
+    }, { passive: true });
+  }
 })();

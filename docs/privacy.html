@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en" data-aura="eid-serenity">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem("flacify-scheme");
+      if (s === "light" || s === "dark") {
+        document.documentElement.dataset.theme = s;
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+      var a = localStorage.getItem("flacify-aura");
+      if (a && /^[a-z-]+$/.test(a)) {
+        document.documentElement.dataset.aura = a;
+      }
+    } catch (e) {}
+  </script>
+  <title>Privacy Policy: Flacify</title>
+  <meta name="description" content="Privacy policy for Flacify, an offline Android music player. No accounts, no ads, no analytics SDKs, and clear disclosure of optional network requests.">
+  <link rel="canonical" href="https://santjsx.github.io/Flacify/privacy.html">
+  <meta name="theme-color" content="#0d3d39" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-site-header id="top">
+    <div class="container header-inner">
+      <a class="brand" href="./" aria-label="Flacify home">
+        <img class="brand-icon" src="assets/logo.png" alt="" width="30" height="30">
+        <span class="brand-wordmark">Flacify</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./#features">Features</a>
+        <a href="./#screens">Screens</a>
+        <a href="./#compare">Compare</a>
+        <a href="./#faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="icon-btn theme-toggle"
+          data-theme-toggle
+          aria-label="Switch to OLED dark theme"
+          title="Switch to OLED dark theme"
+        >
+          <span class="theme-option theme-option--to-dark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.35 15.35A8.5 8.5 0 0 1 8.65 3.65a8.5 8.5 0 1 0 11.7 11.7Z"/>
+            </svg>
+          </span>
+          <span class="theme-option theme-option--to-light" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
+            </svg>
+          </span>
+        </button>
+
+        <a
+          class="pill-btn pill-btn--header"
+          href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+        >Download app</a>
+
+        <button
+          type="button"
+          class="icon-btn menu-toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Open menu"
+        >
+          <svg class="menu-icon menu-icon--open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7.5h16M4 16.5h16"/>
+          </svg>
+          <svg class="menu-icon menu-icon--close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-menu" id="mobile-menu" data-mobile-menu hidden>
+    <nav class="mobile-menu__nav" aria-label="Mobile navigation">
+      <a href="./#features">Features</a>
+      <a href="./#screens">Screens</a>
+      <a href="./#compare">Compare</a>
+      <a href="./#faq">FAQ</a>
+      <a href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <a
+      class="pill-btn pill-btn--solid mobile-menu__cta"
+      href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+    >Download v2.5.1</a>
+  </div>
+
+  <main id="main">
+    <section class="hero policy-hero" aria-labelledby="policy-title">
+      <div class="hero-atmosphere" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="hero-copy hero-enter">
+          <h1 class="hero-title" id="policy-title">Privacy policy</h1>
+          <p class="hero-subtitle">
+            Flacify has no accounts, no ads, and no analytics SDKs. Effective January 1, 2027 (applies to v2.5.1 and this website).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="policy-body">
+      <div class="container policy-content">
+        <article class="policy-section">
+          <h2>Summary</h2>
+          <p>
+            Flacify is built to play audio files stored on your Android device. The developer does not operate servers that collect, store, sell, or share your personal information, listening history, or library contents.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>Data stored on your device</h2>
+          <p>
+            Everything required for playback stays locally inside app storage and Android system databases:
+          </p>
+          <ul>
+            <li>Indexed audio metadata read from MediaStore (titles, artists, albums, durations, file paths, and quality tags).</li>
+            <li>Your favorites, playlists, queue state, equalizer settings, sleep timer preferences, theme mode, and selected Aura palette.</li>
+            <li>Cached album art and downloaded artist portrait images.</li>
+          </ul>
+          <p>
+            Android app backup (<code>android:allowBackup="true"</code>) is enabled in the manifest. If you turn on device backups in Android settings, your operating system may back up app preferences and database files under your own Google or OEM account policies.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>Network requests</h2>
+          <p>
+            Core playback, library indexing, search, local sidecar lyrics (<code>.lrc</code> and <code>.txt</code>), equalizer, playlists, favorites, and sleep timer work without any internet connection. Flacify makes outbound HTTPS requests only in two cases:
+          </p>
+          <ul>
+            <li><strong>Optional update checks:</strong> Checking GitHub Releases (<code>api.github.com</code> and <code>github.com/santjsx/Flacify</code>) to detect and download new APK versions when requested.</li>
+            <li><strong>Artist portrait fallbacks:</strong> When local artist artwork is missing, Flacify queries MusicBrainz (<code>musicbrainz.org</code>), Wikidata (<code>www.wikidata.org</code>), and Wikimedia Commons (<code>commons.wikimedia.org</code>) with the artist name and a <code>Flacify/2.5.1</code> User-Agent header to retrieve portrait images, then caches them on device.</li>
+          </ul>
+          <p>
+            As with any standard HTTPS connection, those third-party services receive your IP address and basic request headers and handle them under their own privacy policies. Flacify never sends your full library list, audio files, or device identifiers.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>Android permissions</h2>
+          <dl class="policy-perms">
+            <div>
+              <dt>READ_MEDIA_AUDIO / READ_EXTERNAL_STORAGE</dt>
+              <dd>Reads audio files and metadata stored locally on your device. Uses <code>READ_EXTERNAL_STORAGE</code> on Android 10 to 12 and <code>READ_MEDIA_AUDIO</code> on Android 13 and newer.</dd>
+            </div>
+            <div>
+              <dt>FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, WAKE_LOCK</dt>
+              <dd>Keeps local audio playback running reliably when the screen turns off or you switch apps.</dd>
+            </div>
+            <div>
+              <dt>POST_NOTIFICATIONS</dt>
+              <dd>Displays playback controls inside the Android notification shade and lock screen on Android 13 and newer.</dd>
+            </div>
+            <div>
+              <dt>INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES</dt>
+              <dd>Supports optional GitHub Releases update checks, APK installation handoff, and artist portrait fallback lookups described above.</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="policy-section">
+          <h2>Third-party SDKs and tracking</h2>
+          <p>
+            Flacify does not include advertising networks, analytics libraries, telemetry SDKs, or third-party crash reporters. The open source dependency list is verifiable directly in <code>app/build.gradle.kts</code> on GitHub.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>This website</h2>
+          <p>
+            The Flacify website at <code>santjsx.github.io/Flacify</code> is hosted on GitHub Pages. It sets no tracking cookies, runs no analytics scripts, and includes no sign-up forms. It uses browser <code>localStorage</code> solely to remember your light or dark theme preference (<code>flacify-scheme</code>) and selected Aura palette (<code>flacify-aura</code>). Web fonts (<code>Newsreader</code> and <code>Hanken Grotesk</code>) are loaded from Google Fonts.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>Managing and deleting your data</h2>
+          <p>
+            You can clear cached artwork directly inside Settings. To remove all indexed metadata, playlists, favorites, and saved preferences, clear app storage in Android settings or uninstall Flacify. Your original local audio files are never deleted by clearing app data.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>Children and policy changes</h2>
+          <p>
+            Because Flacify does not collect personal data or require accounts, it does not knowingly collect information from children under 13. If future releases change how data or permissions are handled, this page will be updated with a new effective date and tracked in the public Git history.
+          </p>
+        </article>
+
+        <article class="policy-section">
+          <h2>Contact</h2>
+          <p>
+            Flacify is developed by Santhosh Reddy and released under the Apache License 2.0. For privacy questions or to inspect the source code, open an issue on <a class="policy-link" href="https://github.com/santjsx/Flacify/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand brand--footer" href="./" aria-label="Flacify home">
+          <img class="brand-icon" src="assets/logo.png" alt="" width="26" height="26">
+          <span class="brand-wordmark">Flacify</span>
+        </a>
+        <p class="footer-credit">Designed and built by Santhosh Reddy.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="./">Home</a>
+        <a href="privacy.html" aria-current="page">Privacy</a>
+        <a href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/santjsx/Flacify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/santjsx/Flacify/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
