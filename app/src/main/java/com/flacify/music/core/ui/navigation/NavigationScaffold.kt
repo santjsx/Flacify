@@ -51,9 +51,8 @@ import com.flacify.music.core.ui.component.FlacifyToastHost
 import com.flacify.music.core.ui.component.FlacifyToastState
 import com.flacify.music.core.ui.component.LocalFlacifyToast
 import com.flacify.music.core.ui.component.UnifiedFloatingDock
-import com.flacify.music.core.update.OtaUpdateManager
-import com.flacify.music.core.update.UpdateState
-import com.flacify.music.feature.update.UpdatePanel
+import com.flacify.music.core.update.AppUpdater
+import com.flacify.music.feature.update.UpdateOverlay
 import com.flacify.music.feature.equalizer.EqualizerSheet
 import com.flacify.music.feature.favorites.FavoritesSheet
 import com.flacify.music.feature.home.HomeScreen
@@ -84,7 +83,8 @@ fun NavigationScaffold(
     playlistRepository: PlaylistRepository,
     sleepTimerManager: SleepTimerManager,
     equalizerController: EqualizerController,
-    otaUpdateManager: OtaUpdateManager,
+    appUpdater: AppUpdater,
+    onRequestScan: (() -> Unit) -> Unit = { it() },
     modifier: Modifier = Modifier
 ) {
     val destinationStack = remember { mutableStateListOf(NavigationDestination.HOME) }
@@ -156,9 +156,8 @@ fun NavigationScaffold(
         if (message != null) toastState.show(message)
     }
 
-    val updateState by otaUpdateManager.state.collectAsStateWithLifecycle()
-    val betaChannel by otaUpdateManager.betaChannel.collectAsStateWithLifecycle(initialValue = false)
-    val isCheckingUpdate = updateState is UpdateState.Checking
+    val isCheckingUpdate by appUpdater.isChecking.collectAsStateWithLifecycle()
+    val betaChannel by appUpdater.betaChannel.collectAsStateWithLifecycle(initialValue = false)
     val eqUiState by equalizerController.uiState.collectAsStateWithLifecycle()
     val sleepTimerState by sleepTimerManager.timerState.collectAsStateWithLifecycle()
     val eqStateLabel = if (eqUiState.isEnabled) eqUiState.currentPreset else "Off"
@@ -171,19 +170,6 @@ fun NavigationScaffold(
             "%d:%02d".format(mins, secs)
         }
         else -> "Off"
-    }
-    LaunchedEffect(updateState) {
-        when (val st = updateState) {
-            is UpdateState.UpToDate -> {
-                toastState.show("You're up to date (v${st.currentVersion})")
-                otaUpdateManager.dismiss()
-            }
-            is UpdateState.Error -> if (st.isManualCheck && st.release == null) {
-                toastState.show(st.message)
-                otaUpdateManager.dismiss()
-            }
-            else -> Unit
-        }
     }
 
     fun browseSongs() {
@@ -250,11 +236,12 @@ fun NavigationScaffold(
                             onGoToArtist = { songId ->
                                 libraryViewModel.openArtistForSong(songId)
                                 navigateTo(NavigationDestination.LIBRARY)
-                            }
+                            },
+                            onScanLibrary = { onRequestScan(homeViewModel::scanLibrary) }
                         )
                         NavigationDestination.LIBRARY -> LibraryScreen(
                             viewModel = libraryViewModel,
-                            onScanLibrary = homeViewModel::scanLibrary,
+                            onScanLibrary = { onRequestScan(homeViewModel::scanLibrary) },
                             isScanning = isScanning,
                             onNavigateToSearch = { navigateTo(NavigationDestination.SEARCH) },
                             onFavoritesClick = { isFavoritesOpen = true },
@@ -271,7 +258,7 @@ fun NavigationScaffold(
                             viewModel = moreViewModel,
                             isScanning = isScanning,
                             scanStatus = scanStatus,
-                            onRescanClick = { homeViewModel.scanLibrary() },
+                            onRescanClick = { onRequestScan(homeViewModel::scanLibrary) },
                             onEqualizerClick = { isMoreEqualizerOpen = true },
                             onSleepTimerClick = { isMoreSleepTimerOpen = true },
                             eqStateLabel = eqStateLabel,
@@ -280,8 +267,8 @@ fun NavigationScaffold(
                             isSleepTimerActive = sleepTimerState is SleepTimerState.Active,
                             isCheckingUpdate = isCheckingUpdate,
                             betaChannel = betaChannel,
-                            onCheckForUpdatesClick = { otaUpdateManager.checkForUpdates(manual = true) },
-                            onToggleBetaChannel = { otaUpdateManager.setBetaChannel(!betaChannel) },
+                            onCheckForUpdatesClick = appUpdater::checkForUpdates,
+                            onToggleBetaChannel = appUpdater::toggleBetaChannel,
                             hasActiveTrack = (currentSong != null)
                         )
                     }
@@ -390,28 +377,11 @@ fun NavigationScaffold(
             )
         }
 
-        // Global full-canvas OTA update overlay
-        val showUpdatePanel = when (val st = updateState) {
-            is UpdateState.UpdateAvailable,
-            is UpdateState.Downloading,
-            is UpdateState.Verifying,
-            is UpdateState.PermissionRequired,
-            is UpdateState.ReadyToInstall -> true
-            is UpdateState.Error -> st.release != null
-            else -> false
-        }
-        if (showUpdatePanel) {
-            UpdatePanel(
-                state = updateState,
-                onStartDownload = otaUpdateManager::startDownload,
-                onCancelDownload = otaUpdateManager::cancelDownload,
-                onInstall = { otaUpdateManager.installUpdate(context) },
-                onSnooze = otaUpdateManager::snooze,
-                onSkip = otaUpdateManager::skipVersion,
-                onRetryCheck = { otaUpdateManager.checkForUpdates(manual = true) },
-                onDismiss = otaUpdateManager::dismiss
-            )
-        }
+        // Flavor-specific update overlay (active in direct sideload builds; no-op on Google Play)
+        UpdateOverlay(
+            appUpdater = appUpdater,
+            onShowToast = toastState::show
+        )
 
         // Editorial in-app toast anchored cleanly above the floating dock
         FlacifyToastHost(

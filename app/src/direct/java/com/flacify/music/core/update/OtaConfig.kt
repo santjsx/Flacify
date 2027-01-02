@@ -5,7 +5,7 @@ package com.flacify.music.core.update
  * Zero hardcoded tokens or credentials.
  */
 object OtaConfig {
-    const val GITHUB_OWNER = "santjsx"
+    const val GITHUB_OWNER = "santhoshh-r"
     const val GITHUB_REPO = "Flacify"
 
     const val API_BASE = "https://api.github.com"

@@ -37,12 +37,12 @@ class OtaUpdateTest {
 
     @Test
     fun urlAllowlist_acceptsOnlyTrustedGitHubHttpsHosts() {
-        assertTrue(OtaSecurity.isTrustedHttpsUrl("https://api.github.com/repos/santjsx/Flacify/releases/latest"))
-        assertTrue(OtaSecurity.isTrustedHttpsUrl("https://github.com/santjsx/Flacify/releases/download/v2.2.0/Flacify.apk"))
+        assertTrue(OtaSecurity.isTrustedHttpsUrl("https://api.github.com/repos/santhoshh-r/Flacify/releases/latest"))
+        assertTrue(OtaSecurity.isTrustedHttpsUrl("https://github.com/santhoshh-r/Flacify/releases/download/v2.2.0/Flacify.apk"))
         assertTrue(OtaSecurity.isTrustedHttpsUrl("https://objects.githubusercontent.com/some/path"))
         assertTrue(OtaSecurity.isTrustedHttpsUrl("https://release-assets.githubusercontent.com/some/path"))
 
-        assertFalse(OtaSecurity.isTrustedHttpsUrl("http://github.com/santjsx/Flacify/releases/download/v2.2.0/Flacify.apk"))
+        assertFalse(OtaSecurity.isTrustedHttpsUrl("http://github.com/santhoshh-r/Flacify/releases/download/v2.2.0/Flacify.apk"))
         assertFalse(OtaSecurity.isTrustedHttpsUrl("https://evil-github.com/Flacify.apk"))
         assertFalse(OtaSecurity.isTrustedHttpsUrl("https://github.com.evil.com/Flacify.apk"))
         assertFalse(OtaSecurity.isTrustedHttpsUrl("https://github.com@evil.com/Flacify.apk"))

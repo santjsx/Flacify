@@ -72,6 +72,7 @@ fun HomeScreen(
     onNavigateToArtists: () -> Unit = {},
     onGoToAlbum: ((Long) -> Unit)? = null,
     onGoToArtist: ((Long) -> Unit)? = null,
+    onScanLibrary: () -> Unit = { viewModel.scanLibrary() },
     modifier: Modifier = Modifier
 ) {
     val songCount by viewModel.songCount.collectAsStateWithLifecycle()
@@ -158,7 +159,7 @@ fun HomeScreen(
                     explanation = "Scan your device to start listening.",
                     icon = FlacifyIcons.MusicNote,
                     primaryActionLabel = "Scan library",
-                    onPrimaryAction = { viewModel.scanLibrary() }
+                    onPrimaryAction = onScanLibrary
                 )
             }
         } else {

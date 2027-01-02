@@ -69,7 +69,7 @@ class MusicBrainzWikimediaFetcher @Inject constructor() : ArtistImageFetcher {
     private val musicBrainzMutex = Mutex()
     @Volatile private var lastMusicBrainzCallMs = 0L
 
-    private val userAgent = "Flacify/${BuildConfig.VERSION_NAME} ( https://github.com/santjsx/Flacify )"
+    private val userAgent = "Flacify/${BuildConfig.VERSION_NAME} ( https://github.com/santhoshh-r/Flacify )"
 
     override suspend fun fetchArtistImage(
         artistName: String,

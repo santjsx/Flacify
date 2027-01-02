@@ -39,6 +39,7 @@ captures/
 # Signing keys & secrets
 *.jks
 *.keystore
+keystore.properties
 signing.properties
 .env
 .env.*

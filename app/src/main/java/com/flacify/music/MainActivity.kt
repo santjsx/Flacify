@@ -1,9 +1,12 @@
 package com.flacify.music
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -28,7 +31,7 @@ import com.flacify.music.core.data.repository.ThemeMode
 import com.flacify.music.core.data.repository.UserPreferencesRepository
 import com.flacify.music.core.designsystem.theme.FlacifyTheme
 import com.flacify.music.core.ui.navigation.NavigationScaffold
-import com.flacify.music.core.update.OtaUpdateManager
+import com.flacify.music.core.update.AppUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -56,29 +59,43 @@ class MainActivity : ComponentActivity() {
     lateinit var userPreferencesRepository: UserPreferencesRepository
 
     @Inject
-    lateinit var otaUpdateManager: OtaUpdateManager
+    lateinit var appUpdater: AppUpdater
+
+    private var pendingScanAfterPermission = false
+    private var hasRequestedAudioPermission = false
+
+    private val audioPermission: String
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    private fun hasAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val audioGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions[Manifest.permission.READ_MEDIA_AUDIO] == true
-        } else {
-            permissions[Manifest.permission.READ_EXTERNAL_STORAGE] == true
-        }
-
+        val audioGranted = permissions[audioPermission] == true || hasAudioPermission()
+        val forceScan = pendingScanAfterPermission
+        pendingScanAfterPermission = false
         if (audioGranted) {
-            triggerScanIfEmpty()
+            if (forceScan) {
+                lifecycleScope.launch { songRepository.scanLibrary() }
+            } else {
+                triggerScanIfEmpty()
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hasRequestedAudioPermission = savedInstanceState?.getBoolean(KEY_REQUESTED_AUDIO_PERM) ?: false
         enableEdgeToEdge()
 
         requestRequiredPermissions()
-        otaUpdateManager.cleanupStaleFiles()
-        otaUpdateManager.checkForUpdates(manual = false)
+        appUpdater.onAppStart()
 
         setContent {
             val themeMode by userPreferencesRepository.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
@@ -120,31 +137,64 @@ class MainActivity : ComponentActivity() {
                     playlistRepository = playlistRepository,
                     sleepTimerManager = sleepTimerManager,
                     equalizerController = equalizerController,
-                    otaUpdateManager = otaUpdateManager,
+                    appUpdater = appUpdater,
+                    onRequestScan = ::requestAudioPermissionAndScan,
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_REQUESTED_AUDIO_PERM, hasRequestedAudioPermission)
+    }
+
     override fun onResume() {
         super.onResume()
-        otaUpdateManager.onAppResumed(this)
+        appUpdater.onAppResumed(this)
+        if (pendingScanAfterPermission && hasAudioPermission()) {
+            pendingScanAfterPermission = false
+            lifecycleScope.launch { songRepository.scanLibrary() }
+        }
+    }
+
+    private fun requestAudioPermissionAndScan(onGranted: () -> Unit) {
+        if (hasAudioPermission()) {
+            onGranted()
+            return
+        }
+        pendingScanAfterPermission = true
+        if (hasRequestedAudioPermission && !shouldShowRequestPermissionRationale(audioPermission)) {
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null)
+                    )
+                )
+            }
+            return
+        }
+        hasRequestedAudioPermission = true
+        permissionLauncher.launch(arrayOf(audioPermission))
     }
 
     private fun requestRequiredPermissions() {
         val permissionsToRequest = mutableListOf<String>()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (!hasAudioPermission()) {
                 permissionsToRequest.add(Manifest.permission.READ_MEDIA_AUDIO)
+                hasRequestedAudioPermission = true
             }
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            if (!hasAudioPermission()) {
                 permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                hasRequestedAudioPermission = true
             }
         }
 
@@ -162,5 +212,9 @@ class MainActivity : ComponentActivity() {
                 songRepository.scanLibrary()
             }
         }
+    }
+
+    companion object {
+        private const val KEY_REQUESTED_AUDIO_PERM = "requested_audio_permission"
     }
 }

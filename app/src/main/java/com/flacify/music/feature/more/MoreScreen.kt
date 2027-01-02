@@ -1,5 +1,8 @@
 package com.flacify.music.feature.more
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -200,12 +203,13 @@ fun MoreScreen(
                 onRescanClick = onRescanClick,
                 isCheckingUpdate = isCheckingUpdate,
                 betaChannel = betaChannel,
-                onCheckForUpdatesClick = onCheckForUpdatesClick
+                onCheckForUpdatesClick = onCheckForUpdatesClick,
+                onPrivacyPolicyClick = { openPrivacyPolicy(context, toast) }
             )
             Spacer(modifier = Modifier.height(18.dp))
         }
 
-        // 5. Three quiet single-line utilities
+        // 5. Quiet single-line utilities
         item {
             val minSteps = listOf(0, 15, 30, 60)
             MinimalSettingRow(
@@ -218,15 +222,17 @@ fun MoreScreen(
                     toast?.show(if (next == 0) "Scanning all audio lengths" else "Min track length: ${next}s")
                 }
             )
-            MinimalSettingRow(
-                label = "Beta channel",
-                value = if (betaChannel) "On" else "Off",
-                accentValue = betaChannel,
-                onClick = {
-                    onToggleBetaChannel()
-                    toast?.show(if (!betaChannel) "Beta channel enabled" else "Stable channel enabled")
-                }
-            )
+            if (BuildConfig.SELF_UPDATE_ENABLED) {
+                MinimalSettingRow(
+                    label = "Beta channel",
+                    value = if (betaChannel) "On" else "Off",
+                    accentValue = betaChannel,
+                    onClick = {
+                        onToggleBetaChannel()
+                        toast?.show(if (!betaChannel) "Beta channel enabled" else "Stable channel enabled")
+                    }
+                )
+            }
             MinimalSettingRow(
                 label = "Download artist images",
                 value = if (downloadArtistImages) "On" else "Off",
@@ -286,6 +292,13 @@ fun MoreScreen(
                     }
                 }
             )
+            if (BuildConfig.SELF_UPDATE_ENABLED) {
+                MinimalSettingRow(
+                    label = "Privacy policy",
+                    value = "↗",
+                    onClick = { openPrivacyPolicy(context, toast) }
+                )
+            }
             MinimalSettingRow(
                 label = if (clearingArtwork) "Clearing…" else "Clear cache",
                 value = if (clearingArtwork) "" else "↗",
@@ -578,7 +591,8 @@ private fun InstrumentCrosshairGrid(
     onRescanClick: () -> Unit,
     isCheckingUpdate: Boolean,
     betaChannel: Boolean,
-    onCheckForUpdatesClick: () -> Unit
+    onCheckForUpdatesClick: () -> Unit,
+    onPrivacyPolicyClick: () -> Unit
 ) {
     val colors = FlacifyTheme.colors
     val reducedMotion = LocalReducedMotion.current
@@ -748,18 +762,32 @@ private fun InstrumentCrosshairGrid(
                     .fillMaxHeight()
                     .background(colors.divider)
             )
-            InstrumentTile(
-                microLabel = "BUILD",
-                title = "Update",
-                readout = updateReadout,
-                accentReadout = isCheckingUpdate,
-                enabled = !isCheckingUpdate,
-                onClick = onCheckForUpdatesClick,
-                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, bottom = 16.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
+            if (BuildConfig.SELF_UPDATE_ENABLED) {
+                InstrumentTile(
+                    microLabel = "BUILD",
+                    title = "Update",
+                    readout = updateReadout,
+                    accentReadout = isCheckingUpdate,
+                    enabled = !isCheckingUpdate,
+                    onClick = onCheckForUpdatesClick,
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            } else {
+                InstrumentTile(
+                    microLabel = "POLICY",
+                    title = "Privacy",
+                    readout = "View online",
+                    accentReadout = false,
+                    onClick = onPrivacyPolicyClick,
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
         }
 
         HorizontalDivider(thickness = 0.5.dp, color = colors.divider)
@@ -1095,6 +1123,16 @@ private fun PalettePickerPanel(
                 }
             }
         }
+    }
+}
+
+private const val PRIVACY_POLICY_URL = "https://santhoshh-r.github.io/Flacify/privacy.html"
+
+private fun openPrivacyPolicy(context: Context, toast: com.flacify.music.core.ui.component.FlacifyToastState?) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)))
+    }.onFailure {
+        toast?.show("No browser available to open privacy policy")
     }
 }
 

@@ -1,7 +1,9 @@
 package com.flacify.music.core.data.repository
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import com.flacify.music.core.data.lyrics.LrcParser
 import com.flacify.music.core.data.lyrics.Lyrics
@@ -44,8 +46,8 @@ class LyricsRepositoryImpl @Inject constructor(
             }
         }
 
-        // Tier 2: Local sidecar (.lrc / .txt)
-        val localFileLyrics = findLocalSidecarLyrics(song)
+        // Tier 2: Local sidecar (.lrc / .txt) — direct path first, then MediaStore scoped-storage fallback
+        val localFileLyrics = findLocalSidecarLyrics(song) ?: findSidecarViaMediaStore(song)
         if (localFileLyrics != null) {
             val parsed = LrcParser.parse(localFileLyrics)
             if (parsed.lines.isNotEmpty()) {
@@ -131,6 +133,82 @@ class LyricsRepositoryImpl @Inject constructor(
         }
         return null
     }
+
+    private fun findSidecarViaMediaStore(song: Song): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        try {
+            val uri = Uri.parse(song.mediaUri)
+            if (uri.scheme != "content") return null
+
+            var relativePath: String? = null
+            var displayName: String? = null
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.Audio.Media.RELATIVE_PATH, MediaStore.Audio.Media.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val pathIdx = cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+                    val nameIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+                    if (pathIdx != -1) relativePath = cursor.getString(pathIdx)
+                    if (nameIdx != -1) displayName = cursor.getString(nameIdx)
+                }
+            }
+
+            val folder = relativePath?.takeIf { it.isNotBlank() } ?: return null
+            val baseName = displayName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+            val candidates = buildSet {
+                if (baseName != null) {
+                    add("${baseName.lowercase()}.lrc")
+                    add("${baseName.lowercase()}.txt")
+                }
+                val titleClean = song.title.trim().lowercase()
+                if (titleClean.isNotEmpty()) {
+                    add("$titleClean.lrc")
+                    add("$titleClean.txt")
+                }
+            }
+            if (candidates.isEmpty()) return null
+
+            val filesUri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            context.contentResolver.query(
+                filesUri,
+                arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME),
+                "${MediaStore.Files.FileColumns.RELATIVE_PATH} = ?",
+                arrayOf(folder),
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndex(MediaStore.Files.FileColumns._ID)
+                val nameCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                if (idCol == -1 || nameCol == -1) return null
+                var fallbackTxtUri: Uri? = null
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameCol)?.lowercase() ?: continue
+                    if (name !in candidates) continue
+                    val fileUri = ContentUris.withAppendedId(filesUri, cursor.getLong(idCol))
+                    if (name.endsWith(".lrc")) {
+                        val text = readStreamText(fileUri)
+                        if (!text.isNullOrBlank()) return text
+                    } else if (fallbackTxtUri == null) {
+                        fallbackTxtUri = fileUri
+                    }
+                }
+                if (fallbackTxtUri != null) {
+                    val text = readStreamText(fallbackTxtUri)
+                    if (!text.isNullOrBlank()) return text
+                }
+            }
+        } catch (_: Exception) {
+            // Scoped-storage fallback failed; treat as missing lyrics
+        }
+        return null
+    }
+
+    private fun readStreamText(uri: Uri): String? = runCatching {
+        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    }.getOrNull()
 
     private fun resolveFilePath(mediaUriString: String): String? {
         try {
