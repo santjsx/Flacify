@@ -4,7 +4,7 @@
 
 An offline music player for Android, built for your local music collection.
 
-[Download APK](https://github.com/santjsx/Flacify/releases/latest/download/Flacify.apk) · [Website](https://santjsx.github.io/Flacify/)
+[Download APK](https://github.com/santhoshh-r/Flacify/releases/latest/download/Flacify.apk) · [Website](https://santhoshh-r.github.io/Flacify/)
 
 <p align="left">
   <img src="docs/assets/screenshots/now-playing.jpg" width="180" alt="Flacify Now Playing screen" />
@@ -24,14 +24,15 @@ An offline music player for Android, built for your local music collection.
 
 ## Build
 
-Requires JDK 21 and Android SDK 35 (`minSdk 29`, `targetSdk 35`).
+Requires JDK 21 and Android SDK 36 (`minSdk 29`, `targetSdk 36`).
 
 ```bash
-./gradlew testDebugUnitTest
-./gradlew assembleRelease
+./gradlew testPlayDebugUnitTest testDirectDebugUnitTest
+./gradlew bundlePlayRelease     # Google Play build (no self-updater)
+./gradlew assembleDirectRelease # Direct GitHub sideload build
 ```
 
-Release output: `app/build/outputs/apk/release/app-release.apk`.
+Play release output: `app/build/outputs/bundle/playRelease/app-play-release.aab` (requires `keystore.properties` or `FLACIFY_KEYSTORE_*` env vars; see `keystore.properties.example`).
 
 ## License
 

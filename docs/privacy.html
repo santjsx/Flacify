@@ -19,7 +19,7 @@
   </script>
   <title>Privacy Policy: Flacify</title>
   <meta name="description" content="Privacy policy for Flacify, an offline Android music player. No accounts, no ads, no analytics SDKs, and clear disclosure of optional network requests.">
-  <link rel="canonical" href="https://santjsx.github.io/Flacify/privacy.html">
+  <link rel="canonical" href="https://santhoshh-r.github.io/Flacify/privacy.html">
   <meta name="theme-color" content="#0d3d39" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 
@@ -74,7 +74,7 @@
 
         <a
           class="pill-btn pill-btn--header"
-          href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+          href="https://github.com/santhoshh-r/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
         >Download app</a>
 
         <button
@@ -102,11 +102,11 @@
       <a href="./#screens">Screens</a>
       <a href="./#compare">Compare</a>
       <a href="./#faq">FAQ</a>
-      <a href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://github.com/santhoshh-r/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
     <a
       class="pill-btn pill-btn--solid mobile-menu__cta"
-      href="https://github.com/santjsx/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
+      href="https://github.com/santhoshh-r/Flacify/releases/download/v2.5.1/Flacify-v2.5.1.apk"
     >Download v2.5.1</a>
   </div>
 
@@ -117,7 +117,7 @@
         <div class="hero-copy hero-enter">
           <h1 class="hero-title" id="policy-title">Privacy policy</h1>
           <p class="hero-subtitle">
-            Flacify has no accounts, no ads, and no analytics SDKs. Effective January 1, 2027 (applies to v2.5.1 and this website).
+            Flacify has no accounts, no ads, and no analytics SDKs. Effective January 2, 2027 (applies to v2.5.1 and this website).
           </p>
         </div>
       </div>
@@ -143,18 +143,18 @@
             <li>Cached album art and downloaded artist portrait images.</li>
           </ul>
           <p>
-            Android app backup (<code>android:allowBackup="true"</code>) is enabled in the manifest. If you turn on device backups in Android settings, your operating system may back up app preferences and database files under your own Google or OEM account policies.
+            Android app backup (<code>android:allowBackup="true"</code>) is enabled in the manifest. The local song index database (<code>flacify.db</code>) and cache are excluded from cloud backup via <code>data_extraction_rules.xml</code> and <code>backup_rules.xml</code>; if you turn on device backups in Android settings, your operating system may back up app preferences under your own Google or OEM account policies.
           </p>
         </article>
 
         <article class="policy-section">
           <h2>Network requests</h2>
           <p>
-            Core playback, library indexing, search, local sidecar lyrics (<code>.lrc</code> and <code>.txt</code>), equalizer, playlists, favorites, and sleep timer work without any internet connection. Flacify makes outbound HTTPS requests only in two cases:
+            Core playback, library indexing, search, local sidecar lyrics (<code>.lrc</code> and <code>.txt</code>), equalizer, playlists, favorites, and sleep timer work without any internet connection. Flacify makes outbound HTTPS requests only for optional features:
           </p>
           <ul>
-            <li><strong>Optional update checks:</strong> Checking GitHub Releases (<code>api.github.com</code> and <code>github.com/santjsx/Flacify</code>) to detect and download new APK versions when requested.</li>
-            <li><strong>Artist portrait fallbacks:</strong> When local artist artwork is missing, Flacify queries MusicBrainz (<code>musicbrainz.org</code>), Wikidata (<code>www.wikidata.org</code>), and Wikimedia Commons (<code>commons.wikimedia.org</code>) with the artist name and a <code>Flacify/2.5.1</code> User-Agent header to retrieve portrait images, then caches them on device.</li>
+            <li><strong>Artist portrait fallbacks (off by default):</strong> Only if you explicitly turn on <em>Download artist images</em> in Settings (with an optional Wi-Fi-only toggle), Flacify queries MusicBrainz (<code>musicbrainz.org</code>), Wikidata (<code>www.wikidata.org</code>), and Wikimedia Commons (<code>commons.wikimedia.org</code>) with the artist name and a <code>Flacify/2.5.1</code> User-Agent header to retrieve licensed portrait images, then caches them on device.</li>
+            <li><strong>Optional update checks (direct GitHub edition only):</strong> The Google Play edition contains no self-updater and receives updates exclusively through Google Play. Only the separate direct GitHub sideload edition checks GitHub Releases (<code>api.github.com</code> and <code>github.com/santhoshh-r/Flacify</code>) for new APK versions.</li>
           </ul>
           <p>
             As with any standard HTTPS connection, those third-party services receive your IP address and basic request headers and handle them under their own privacy policies. Flacify never sends your full library list, audio files, or device identifiers.
@@ -177,8 +177,12 @@
               <dd>Displays playback controls inside the Android notification shade and lock screen on Android 13 and newer.</dd>
             </div>
             <div>
-              <dt>INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES</dt>
-              <dd>Supports optional GitHub Releases update checks, APK installation handoff, and artist portrait fallback lookups described above.</dd>
+              <dt>INTERNET, ACCESS_NETWORK_STATE</dt>
+              <dd>Supports opt-in artist portrait lookups described above (and optional GitHub Releases update checks in the direct sideload edition only). Cleartext HTTP traffic is disabled.</dd>
+            </div>
+            <div>
+              <dt>REQUEST_INSTALL_PACKAGES (direct GitHub edition only)</dt>
+              <dd>Not included in the Google Play edition. Used solely in the separate direct GitHub APK edition to hand off verified updates to the Android Package Installer.</dd>
             </div>
           </dl>
         </article>
@@ -193,7 +197,7 @@
         <article class="policy-section">
           <h2>This website</h2>
           <p>
-            The Flacify website at <code>santjsx.github.io/Flacify</code> is hosted on GitHub Pages. It sets no tracking cookies, runs no analytics scripts, and includes no sign-up forms. It uses browser <code>localStorage</code> solely to remember your light or dark theme preference (<code>flacify-scheme</code>) and selected Aura palette (<code>flacify-aura</code>). Web fonts (<code>Newsreader</code> and <code>Hanken Grotesk</code>) are loaded from Google Fonts.
+            The Flacify website at <code>santhoshh-r.github.io/Flacify</code> is hosted on GitHub Pages. It sets no tracking cookies, runs no analytics scripts, and includes no sign-up forms. It uses browser <code>localStorage</code> solely to remember your light or dark theme preference (<code>flacify-scheme</code>) and selected Aura palette (<code>flacify-aura</code>). Web fonts (<code>Newsreader</code> and <code>Hanken Grotesk</code>) are loaded from Google Fonts.
           </p>
         </article>
 
@@ -214,7 +218,7 @@
         <article class="policy-section">
           <h2>Contact</h2>
           <p>
-            Flacify is developed by Santhosh Reddy and released under the Apache License 2.0. For privacy questions or to inspect the source code, open an issue on <a class="policy-link" href="https://github.com/santjsx/Flacify/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.
+            Flacify is developed by Santhosh Reddy and released under the Apache License 2.0. For privacy questions or to inspect the source code, open an issue on <a class="policy-link" href="https://github.com/santhoshh-r/Flacify/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.
           </p>
         </article>
       </div>
@@ -233,9 +237,9 @@
       <nav class="footer-links" aria-label="Footer">
         <a href="./">Home</a>
         <a href="privacy.html" aria-current="page">Privacy</a>
-        <a href="https://github.com/santjsx/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/santjsx/Flacify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/santjsx/Flacify/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+        <a href="https://github.com/santhoshh-r/Flacify" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/santhoshh-r/Flacify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/santhoshh-r/Flacify/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
       </nav>
     </div>
   </footer>
